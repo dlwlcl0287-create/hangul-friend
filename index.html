@@ -193,12 +193,10 @@
   .opt:active{transform:translateY(4px);box-shadow:0 3px 0 var(--line)}
   .opt.wrong{animation:shake .4s;opacity:.3}
   .opt.used{visibility:hidden}
-  #sent.order .blankonly,#sent.order .hintbox{display:none}
+  #sent.order .blankonly{display:none}
   #sent .body{justify-content:space-around;gap:6px}
   .blank{letter-spacing:.15em}
   .blank.fill{letter-spacing:0}
-  .hintbox{min-height:58px}
-  .hintbox .opt{font-size:clamp(22px,3.4vw,32px);padding:8px 20px;border:3px dashed var(--yellow);box-shadow:none;animation:pop .35s}
   #snPad canvas{cursor:crosshair}
   .slots{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
   .slots .sl{min-width:120px;height:80px;border-radius:20px;border:4px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:clamp(26px,4vw,42px);padding:0 14px;background:#fffdf8}
@@ -329,7 +327,6 @@
   <div class="body">
     <div class="ask"><button class="spk sm" onclick="snSay()">🔊</button><span class="semo" id="snEmo"></span></div>
     <div class="sline" id="snLine"></div>
-    <div class="opts hintbox" id="snHintBox"></div>
     <div class="wpad blankonly" id="snPad"><canvas id="scv"></canvas></div>
     <div class="actions blankonly">
       <button class="btn press" onclick="snHint()">💡 힌트</button>
@@ -1063,13 +1060,12 @@ function nextSn(){
   document.getElementById("sent").classList.toggle("order", snT==="order");
   snLock=false; let it; do{ it=pick(SENTS); } while(it===snLast); snLast=snItem=it;
   document.getElementById("snEmo").textContent=it.e;
-  document.getElementById("snHintBox").innerHTML="";
   const line=document.getElementById("snLine"), opts=document.getElementById("snOpts");
   opts.innerHTML="";
   if(snT==="blank"){
     const [a,b]=it.s.split("___"), w=snWord(it), tail=it.a.slice(w.length);
     line.innerHTML=`${a.trim()?`<span>${a.trim()}</span>`:""}<span class="blank" id="snBlank">${"?".repeat(w.length)}</span>${(tail+b).trim()?`<span>${(tail+b).trim()}</span>`:""}`;
-    snFails=0; snGuide=false; snStrokes=[]; snCur=null;
+    snFails=0; snGuide=false; snHintN=0; snStrokes=[]; snCur=null;
     snLayout();
   } else {
     snOrder=fillS(it,it.a).split(" "); snPos=0;
@@ -1087,11 +1083,17 @@ function snSay(){
 }
 // 빈칸에 쓸 글자 (마침표 등은 빼고 한글만)
 const snWord = it=> it.a.replace(/[^가-힣]/g,"");
+// 힌트 1번째: 보기 3개를 소리로만 들려줌 / 2번째부터: 칸에 정답을 연하게 보여 줌
+let snHintN=0;
 function snHint(){
   if(snT!=="blank" || snLock || !snItem) return;
-  const box=document.getElementById("snHintBox"), it=snItem;
-  box.innerHTML=shuffle([it.a,...it.o]).map(x=>`<button class="opt" onclick="say('${x}')">${x}</button>`).join("");
-  sfx.tap(); say("힌트! 이 중에 하나야. 골라서 빈칸에 써 봐!");
+  sfx.tap(); snHintN++;
+  if(snHintN===1){
+    const opts=shuffle([snItem.a,...snItem.o]);
+    say(`힌트! ${opts.map(x=>x.replace(/[^가-힣]/g,"")).join(", ")}. 이 중에 하나야!`);
+  } else {
+    snGuide=true; snDraw(); say("연하게 보여 줄게. 따라 써 봐!");
+  }
 }
 document.getElementById("snEmo").onclick=snHint;
 
@@ -1223,7 +1225,7 @@ function snCheck(){
   sfx.no(); snFails++; snDraw(bad);
   if(res.every(r=>r.empty)) say("빈칸에 글자를 써 봐!");
   else if(res.some(r=>r.empty)) say("아직 비어 있는 칸이 있어!");
-  else if(snFails>=2 && !snGuide){ snGuide=true; snStrokes=[]; snDraw(); say("연하게 보여 줄게. 따라 써 볼까?"); }
+  else if(snFails>=2 && !snGuide) say("빨간 칸을 다시 써 볼까? 어려우면 힌트를 눌러 봐!");
   else say("빨간 칸 글자를 다시 또박또박 써 볼까?");
 }
 function snChip(b){
