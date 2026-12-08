@@ -780,8 +780,8 @@ function refreshMeter(){
     m.innerHTML = Array.from({length:STAR_GOAL},(_,i)=>`<span class="st ${i<n?"on":""}">⭐</span>`).join("");
   });
 }
-const STAR_GOAL=10;
-function addStars(){   // 게임 한 판 = 별 1개, 별 10개 = 스티커 1개
+const STAR_GOAL=7;
+function addStars(){   // 게임 한 판 = 별 1개, 별 7개 = 스티커 1개
   const p=P(); p.stars+=1; let got=[];
   while(p.stars>=STAR_GOAL){ p.stars-=STAR_GOAL;
     const left=STICKERS.filter(s=>!p.stickers.includes(s));
@@ -1705,7 +1705,7 @@ function openStickers(){
   go("stickers"); const p=P();
   const cnt={}; p.stickers.forEach(s=>cnt[s]=(cnt[s]||0)+1);
   const have=Object.keys(cnt).length;
-  document.getElementById("bookHead").textContent = `${STICKERS.length}개 중 ${have}개 모았어요! · 별 10개를 모으면 스티커 1개`;
+  document.getElementById("bookHead").textContent = `${STICKERS.length}개 중 ${have}개 모았어요! · 별 7개를 모으면 스티커 1개`;
   document.getElementById("book").innerHTML = STICKERS.map(s=> cnt[s]
     ? `<div class="sk">${s}${cnt[s]>1?`<span class="n">×${cnt[s]}</span>`:""}</div>` : `<div class="sk no">?</div>`).join("");
   say(have ? `스티커를 ${have}개 모았어!` : "게임을 하면 스티커를 받을 수 있어!");
