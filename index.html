@@ -33,7 +33,7 @@
   .top h2{margin:0;font-size:28px;font-weight:400;white-space:nowrap}
   .back{width:60px;height:60px;border-radius:20px;background:#fff;font-size:28px;flex:none}
   .grow{flex:1}
-  .meter{display:flex;align-items:center;gap:2px;background:#fff;border-radius:999px;padding:6px 14px;box-shadow:0 4px 0 var(--line);font-size:24px;flex:none}
+  .meter{display:flex;align-items:center;gap:2px;background:#fff;border-radius:999px;padding:6px 14px;box-shadow:0 4px 0 var(--line);font-size:clamp(13px,2.3vw,22px);gap:0;flex:none}
   .meter .st{filter:grayscale(1);opacity:.3;transition:.3s}
   .meter .st.on{filter:none;opacity:1;animation:pop .4s}
   .mini{width:56px;height:56px;border-radius:50%;object-fit:cover;object-position:top;border:3px solid #fff;background:#fff;flex:none}
@@ -628,12 +628,13 @@ function refreshMeter(){
   if(!cur) return;
   const n=P().stars;
   document.querySelectorAll("[data-meter]").forEach(m=>{
-    m.innerHTML = Array.from({length:5},(_,i)=>`<span class="st ${i<n?"on":""}">⭐</span>`).join("");
+    m.innerHTML = Array.from({length:STAR_GOAL},(_,i)=>`<span class="st ${i<n?"on":""}">⭐</span>`).join("");
   });
 }
-function addStars(){   // 게임 한 판 = 별 1개, 별 5개 = 스티커 1개
+const STAR_GOAL=10;
+function addStars(){   // 게임 한 판 = 별 1개, 별 10개 = 스티커 1개
   const p=P(); p.stars+=1; let got=[];
-  while(p.stars>=5){ p.stars-=5;
+  while(p.stars>=STAR_GOAL){ p.stars-=STAR_GOAL;
     const left=STICKERS.filter(s=>!p.stickers.includes(s));
     const pool=left.length?left:STICKERS; const s=pool[Math.floor(Math.random()*pool.length)];
     p.stickers.push(s); got.push(s); }
@@ -888,9 +889,13 @@ function endStroke(){
 }
 function traceDone(){
   const j=curJ(), p=P(), x=JAMO[j];
-  sfx.ok(); cheer(); say(`우와, ${eul(x.n)} 썼어!`);
+  sfx.ok(); cheer();
   if(!p.traced.includes(j)) p.traced.push(j);
-  save(); addStars();
+  // 따라 쓰기: 자음 1개 + 모음 1개를 둘 다 써야 별 1개
+  const isC=CONS.some(c=>c.j===j);
+  if(isC) p.tc=true; else p.tv=true;
+  if(p.tc && p.tv){ p.tc=p.tv=false; save(); addStars(); say(`우와, ${eul(x.n)} 썼어! 자음이랑 모음 다 써서 별 하나!`); }
+  else { save(); say(`우와, ${eul(x.n)} 썼어! 이번엔 ${isC?"모음":"자음"}도 하나 써 보면 별을 받아!`); }
   setTimeout(()=>{ if(!document.getElementById("trace").classList.contains("on")) return;
     const L=listOf(traceT); traceI=(traceI+1)%L.length; renderTrace(); }, 2300);
 }
@@ -1322,7 +1327,7 @@ function openStickers(){
   go("stickers"); const p=P();
   const cnt={}; p.stickers.forEach(s=>cnt[s]=(cnt[s]||0)+1);
   const have=Object.keys(cnt).length;
-  document.getElementById("bookHead").textContent = `${STICKERS.length}개 중 ${have}개 모았어요! · 게임 5번 하면 스티커 1개`;
+  document.getElementById("bookHead").textContent = `${STICKERS.length}개 중 ${have}개 모았어요! · 별 10개를 모으면 스티커 1개`;
   document.getElementById("book").innerHTML = STICKERS.map(s=> cnt[s]
     ? `<div class="sk">${s}${cnt[s]>1?`<span class="n">×${cnt[s]}</span>`:""}</div>` : `<div class="sk no">?</div>`).join("");
   say(have ? `스티커를 ${have}개 모았어!` : "게임을 하면 스티커를 받을 수 있어!");
