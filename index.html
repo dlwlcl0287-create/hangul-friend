@@ -64,6 +64,7 @@
   .tile:active{transform:translateY(5px);box-shadow:0 3px 0 rgba(0,0,0,.12)}
   .tile .ic{font-size:clamp(40px,6vw,70px);line-height:1}
   .tile small{font-size:.62em;opacity:.9}
+  .t7{background:#14b8a6}.menu.n7{grid-template-columns:repeat(4,1fr)}
   .t1{background:#4f8df7}.t2{background:#f7a23b}.t3{background:#3cbf7f}.t4{background:#e8436b}.t5{background:#8b5cf6}.t6{background:#f6c445;color:#5a4300}
 
   /* 글자 카드 */
@@ -94,6 +95,13 @@
   .slot.fill{border-style:solid}
   .slot.res{width:clamp(130px,22vw,200px);height:clamp(130px,22vw,200px);font-size:clamp(90px,15vw,150px);border-color:var(--yellow);background:#fffbe8}
   .slot.res.pop{animation:pop .5s}
+  @media (max-width:480px){
+    .eq{gap:6px;font-size:30px}
+    .slot{width:72px;height:72px;font-size:48px;border-radius:20px;border-width:4px}
+    .slot.res{width:96px;height:96px;font-size:68px}
+    body.lv7 #build .slot{width:60px;height:60px;font-size:40px}
+    body.lv7 #build .slot.res{width:80px;height:80px;font-size:56px}
+  }
   .bword{font-size:34px;min-height:50px;display:flex;align-items:center;gap:10px}
   .bword .e{font-size:48px}
   .keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px}
@@ -213,6 +221,20 @@
   .choice.long{width:auto;height:auto;min-height:84px;padding:14px 30px;font-size:clamp(24px,3.8vw,40px);border-radius:24px}
   .choice.word{width:auto;min-width:clamp(150px,24vw,230px);padding:0 22px;font-size:clamp(40px,7vw,70px)}
   .bl.w .ball{font-size:30px}
+  #balSpd button{font-size:24px;padding:4px 12px}
+  #mk .body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:8px;min-height:0}
+  #mk .pic{display:flex;align-items:center;gap:16px;font-size:clamp(34px,6vw,56px)}
+  #mk .pic .e{font-size:clamp(70px,12vw,110px)}
+  #mk .pic b{font-weight:400;color:var(--orange);background:#fff3d6;border-radius:14px;padding:0 6px}
+  #mk .msg{font-size:clamp(22px,3.6vw,32px);min-height:44px;text-align:center}
+  #mk .msg b{font-weight:400;color:var(--orange)}
+  .mkrow{display:flex;gap:clamp(12px,3vw,26px);justify-content:center}
+  .mkrow button{width:clamp(84px,14vw,120px);height:clamp(84px,14vw,120px);border-radius:26px;font-size:clamp(50px,9vw,80px);box-shadow:0 7px 0 var(--line)}
+  .mkrow.c button{background:var(--consoft);color:var(--con)}
+  .mkrow.v button{background:var(--vowsoft);color:var(--vow)}
+  .mkrow button.right{outline:6px solid var(--green);animation:pop .4s}
+  .mkrow button.wrong{animation:shake .4s;opacity:.3;pointer-events:none}
+  .mkrow.done button:not(.right){opacity:.3;pointer-events:none}
 
   /* 세로 화면(휴대폰) */
   @media (max-aspect-ratio:1/1){
@@ -221,7 +243,7 @@
     .hero img{height:120px;max-height:none}
     .hero .bubble{font-size:20px;margin:0}
     .hero .bubble:after{display:none}
-    .menu{grid-template-columns:repeat(2,1fr);width:100%;max-height:none}
+    .menu,.menu.n7{grid-template-columns:repeat(2,1fr);width:100%;max-height:none}
     #trace .body{flex-direction:column}
     #trace .strip{flex-direction:row;max-height:none}
     .pad{height:auto;width:min(92vw,60vh);max-width:none}
@@ -385,12 +407,33 @@
   </div>
 </section>
 
+<!-- 5세: 글자 짓기 게임 -->
+<section class="screen" id="mk">
+  <div class="top">
+    <button class="back press" onclick="goHome()">⬅</button>
+    <h2 class="grow">글자 짓기</h2>
+    <div class="meter" data-meter></div>
+  </div>
+  <div class="body">
+    <div class="pic"><button class="spk sm" onclick="mkAsk()">🔊</button><span class="e" id="mkE"></span><span id="mkW"></span></div>
+    <div class="eq">
+      <div class="slot con" id="mkC"></div><span>+</span><div class="slot vow" id="mkV"></div><span>=</span>
+      <div class="slot res" id="mkR">?</div>
+    </div>
+    <div class="msg" id="mkMsg"></div>
+    <div class="mkrow c" id="mkCs"></div>
+    <div class="mkrow v" id="mkVs"></div>
+    <div class="dots" id="mkDots"></div>
+  </div>
+</section>
+
 <!-- 풍선 게임 -->
 <section class="screen" id="balloon">
   <div class="top">
     <button class="back press" onclick="goHome()">⬅</button>
     <h2>풍선 터뜨리기</h2>
     <div class="tabs" id="balTabs"></div>
+    <div class="tabs" id="balSpd"></div>
     <div class="grow"></div>
     <div class="meter" data-meter></div>
   </div>
@@ -611,13 +654,14 @@ function renderHome(){
     : seen===0 ? "글자 카드부터<br>같이 볼까?" :
       seen<CONS.length+VOWS.length ? `글자 ${seen}개를 만났어!<br>오늘도 해 보자!` : "글자를 다 만났어!<br>게임 하자!";
   const sk=`${p.stickers.length}개 모았어요`;
+  document.getElementById("menu").classList.toggle("n7", MENU[k.lv>=7?7:5].length===7);
   document.getElementById("menu").innerHTML = MENU[k.lv>=7?7:5].map(([c,ic,t,s,fn])=>
     `<button class="tile ${c}" onclick="${fn}"><span class="ic">${ic}</span>${t}<small>${s||sk}</small></button>`).join("");
 }
 const MENU = {
   5:[["t1","📖","글자 카드","소리 듣기","openCards()"],["t2","🧩","글자 만들기","ㄱ+ㅏ=가","openBuild()"],
      ["t3","✏️","따라 쓰기","손가락으로 쓱쓱","openTrace()"],["t4","👂","소리 찾기","게임","openQuiz()"],
-     ["t5","🎈","풍선 터뜨리기","게임","openBalloon()"],["t6","🌟","스티커북","","openStickers()"]],
+     ["t5","🎈","풍선 터뜨리기","게임","openBalloon()"],["t7","🏗️","글자 짓기","그림 보고 만들기","openMk()"],["t6","🌟","스티커북","","openStickers()"]],
   7:[["t3","✏️","단어 쓰기","낱말 따라 쓰기","openWTrace()"],["t1","📝","문장 완성","빈칸·순서 맞추기","openSent()"],
      ["t4","👂","소리 찾기","단어·문장 게임","openQuiz()"],["t2","🧩","글자 만들기","받침까지: 고+ㅁ=곰","openBuild()"],
      ["t5","🎈","풍선 터뜨리기","단어 게임","openBalloon()"],["t6","🌟","스티커북","","openStickers()"]]
@@ -704,10 +748,10 @@ let bC=null, bV=null, bB="", bStage=0, bTok=0, bReplay=false;   // bStage 0: 고
 const builtS=()=>String.fromCharCode(compose(bC,bV).charCodeAt(0)+JONG.indexOf(bB));
 const gwa=w=> w+(batchim(w)?"과":"와"), iga=w=> w+(batchim(w)?"이":"가");
 // 말을 한 마디씩 천천히: [{t, pause, fn}] — fn은 말하기 직전에 실행
-function sayChain(steps){
+function sayChain(steps, scr="build"){
   const tok=++bTok; let i=0;
   const next=()=>{
-    if(tok!==bTok || !document.getElementById("build").classList.contains("on")) return;
+    if(tok!==bTok || !document.getElementById(scr).classList.contains("on")) return;
     if(i>=steps.length) return;
     const st=steps[i++]; st.fn&&st.fn();
     if(!st.t){ setTimeout(next, st.pause||0); return; }
@@ -980,11 +1024,78 @@ function answer(b){
 }
 function waitReward(fn){ const t=setInterval(()=>{ if(!rewardOpen){ clearInterval(t); fn(); } },300); }
 
+/* ═════════ 게임 3: 글자 짓기 (5세) ═════════ */
+// 그림 낱말(🦆 오리)의 첫 글자 "오"를 자음 + 모음으로 만들기
+const MK_V=["ㅏ","ㅓ","ㅗ","ㅜ","ㅡ","ㅣ"];
+let mkS=null, mkCj=null, mkVj=null, mkGotC=false, mkGotV=false, mkLock=false, mkStreak=0, mkLast=null;
+function decomp(s){ const c=s.charCodeAt(0)-0xAC00; return [L_ALL[Math.floor(c/588)], V_ALL[Math.floor(c%588/28)], c%28]; }
+function mkPool(){
+  const cs=poolOf("c").map(x=>x.j);
+  const all=Object.keys(WORDS).filter(s=>{ const [c,v,b]=decomp(s); return !b && JAMO[c] && MK_V.includes(v); });
+  const mine=all.filter(s=>cs.includes(decomp(s)[0]));
+  return mine.length>=6 ? mine : all;
+}
+function openMk(){ go("mk"); mkStreak=0; nextMk(); }
+function mkDotsR(){ document.getElementById("mkDots").innerHTML=Array.from({length:5},(_,i)=>i<mkStreak?"🟡":"⚪").join(""); }
+function nextMk(){
+  bTok++; mkLock=false; mkGotC=mkGotV=false;
+  const pool=mkPool().filter(s=>s!==mkLast); mkS=pick(pool); mkLast=mkS;
+  [mkCj,mkVj]=decomp(mkS);
+  const w=WORDS[mkS];
+  document.getElementById("mkE").textContent=w[1];
+  document.getElementById("mkW").innerHTML=`<b>${w[0][0]}</b>${w[0].slice(1)}`;
+  ["mkC","mkV"].forEach(id=>{ const e=document.getElementById(id); e.textContent=""; e.classList.remove("fill","glow"); });
+  document.getElementById("mkR").textContent="?";
+  document.getElementById("mkMsg").innerHTML=`<b>${mkS}</b>${batchim(mkS)?"을":"를"} 만들어 볼까?`;
+  const cOpts=shuffle([mkCj,...shuffle(CONS.map(x=>x.j).filter(j=>j!==mkCj)).slice(0,2)]);
+  const vOpts=shuffle([mkVj,...shuffle(MK_V.filter(j=>j!==mkVj)).slice(0,2)]);
+  const cr=document.getElementById("mkCs"), vr=document.getElementById("mkVs");
+  cr.className="mkrow c"; vr.className="mkrow v";
+  cr.innerHTML=cOpts.map(j=>`<button data-j="${j}">${j}</button>`).join("");
+  vr.innerHTML=vOpts.map(j=>`<button data-j="${j}">${j}</button>`).join("");
+  cr.querySelectorAll("button").forEach(b=>b.onclick=()=>mkPick(b,"c"));
+  vr.querySelectorAll("button").forEach(b=>b.onclick=()=>mkPick(b,"v"));
+  mkDotsR(); setTimeout(mkAsk,350);
+}
+function mkAsk(){ const w=WORDS[mkS]; say(`${w[0]}! ${w[0]}의 ${mkS}. ${eul(mkS)} 만들어 볼까?`, null, .8); }
+function mkPick(b,t){
+  if(mkLock) return; const j=b.dataset.j, ok= t==="c" ? j===mkCj : j===mkVj;
+  if(ok){
+    b.classList.add("right"); sfx.pop();
+    const slot=document.getElementById(t==="c"?"mkC":"mkV"); slot.textContent=j; slot.classList.add("fill");
+    document.getElementById(t==="c"?"mkCs":"mkVs").classList.add("done");
+    if(t==="c") mkGotC=true; else mkGotV=true;
+    if(mkGotC&&mkGotV) mkDone();
+    else say(`${JAMO[j].n}! 이번엔 ${t==="c"?"분홍 모음":"파란 자음"}을 골라 봐.`, null, .8);
+  } else {
+    b.classList.add("wrong"); sfx.no();
+    say(`그건 ${iya(JAMO[j].n)}. ${WORDS[mkS][0]}의 ${mkS}, 잘 들어 봐. ${mkS}.`, null, .8);
+  }
+}
+function mkDone(){
+  mkLock=true;
+  const n1=JAMO[mkCj].n, n2=JAMO[mkVj].n, w=WORDS[mkS], msg=document.getElementById("mkMsg");
+  msg.innerHTML=`<b>${mkCj}</b>${batchim(n1)?"과":"와"} <b>${mkVj}</b>${batchim(n2)?"이":"가"} 만나면 …`;
+  sayChain([
+    {fn:()=>document.getElementById("mkC").classList.add("glow"), t:n1, pause:300},
+    {fn:()=>{ document.getElementById("mkC").classList.remove("glow"); document.getElementById("mkV").classList.add("glow"); }, t:n2, pause:300},
+    {fn:()=>document.getElementById("mkV").classList.remove("glow"), t:`${gwa(n1)} ${iga(n2)} 만나면`, pause:450},
+    {fn:()=>{ const r=document.getElementById("mkR"); r.textContent=mkS; r.classList.remove("pop"); r.offsetWidth; r.classList.add("pop"); sfx.ok(); cheer();
+              msg.innerHTML=msg.innerHTML.replace("…",`<b>${mkS}</b>`); }, t:`${mkS}! ${w[0]}의 ${mkS}!`, pause:900},
+    {t:null, fn:()=>{ mkStreak++; mkDotsR(); if(mkStreak>=5) mkStreak=0; addStars();
+                      setTimeout(()=>{ if(!document.getElementById("mk").classList.contains("on")) return; if(rewardOpen) waitReward(nextMk); else nextMk(); }, 1000); }}
+  ], "mk");
+}
+
 /* ═════════ 게임 2: 풍선 터뜨리기 ═════════ */
 let balT="c", balTarget=null, balGot=0, balloons=[], balRaf=0, balSpawn=0, balLast=0, balRunning=false;
 const BAL_GOAL=5, BAL_COLORS=["#ff6b6b","#ffa94d","#ffd43b","#69db7c","#4dabf7","#9775fa","#f783ac"];
 let balWords=[];
-function openBalloon(){ go("balloon"); leaveHook=stopBalloon; renderBalTabs(); startBalloonRound(); }
+const BAL_SPD={s:.55,m:1,f:1.45};
+const balMul=()=>BAL_SPD[P().balSpd||"m"];
+function renderBalSpd(){ tabs("balSpd",[["s","🐢"],["m","🐇"],["f","🚀"]],P().balSpd||"m",v=>{ P().balSpd=v; save(); renderBalSpd();
+  say(v==="s"?"천천히!":v==="m"?"보통 빠르기!":"빠르게!"); }); }
+function openBalloon(){ go("balloon"); leaveHook=stopBalloon; renderBalTabs(); renderBalSpd(); startBalloonRound(); }
 function renderBalTabs(){ if(LV()>=7){ document.getElementById("balTabs").innerHTML=""; return; } tabs("balTabs",[["c","자음"],["v","모음"]],balT,v=>{ balT=v; renderBalTabs(); startBalloonRound(); }); }
 function stopBalloon(){ balRunning=false; cancelAnimationFrame(balRaf); balloons.forEach(b=>b.el.remove()); balloons=[]; }
 function startBalloonRound(){
@@ -1018,8 +1129,9 @@ function spawnBalloon(){
 function balLoop(t){
   if(!balRunning) return;
   const dt=balLast?Math.min(.05,(t-balLast)/1000):0; balLast=t;
-  balSpawn-=dt; if(balSpawn<=0){ spawnBalloon(); balSpawn=1.15; }
-  balloons.forEach(b=>{ b.y-=b.v*dt; b.ph+=dt*2; b.el.style.transform=`translate(${b.x+Math.sin(b.ph)*10}px,${b.y}px)`; });
+  const mul=balMul();
+  balSpawn-=dt; if(balSpawn<=0){ spawnBalloon(); balSpawn=1.15/mul; }
+  balloons.forEach(b=>{ b.y-=b.v*dt*mul; b.ph+=dt*2; b.el.style.transform=`translate(${b.x+Math.sin(b.ph)*10}px,${b.y}px)`; });
   balloons=balloons.filter(b=>{ if(b.y<-170){ b.el.remove(); return false; } return true; });
   balRaf=requestAnimationFrame(balLoop);
 }
