@@ -193,6 +193,13 @@
   .opt:active{transform:translateY(4px);box-shadow:0 3px 0 var(--line)}
   .opt.wrong{animation:shake .4s;opacity:.3}
   .opt.used{visibility:hidden}
+  #sent.order .blankonly,#sent.order .hintbox{display:none}
+  #sent .body{justify-content:space-around;gap:6px}
+  .blank{letter-spacing:.15em}
+  .blank.fill{letter-spacing:0}
+  .hintbox{min-height:58px}
+  .hintbox .opt{font-size:clamp(22px,3.4vw,32px);padding:8px 20px;border:3px dashed var(--yellow);box-shadow:none;animation:pop .35s}
+  #snPad canvas{cursor:crosshair}
   .slots{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
   .slots .sl{min-width:120px;height:80px;border-radius:20px;border:4px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:clamp(26px,4vw,42px);padding:0 14px;background:#fffdf8}
   .slots .sl.fill{border-style:solid;border-color:var(--green);background:#eafaf1;animation:pop .35s}
@@ -322,6 +329,13 @@
   <div class="body">
     <div class="ask"><button class="spk sm" onclick="snSay()">🔊</button><span class="semo" id="snEmo"></span></div>
     <div class="sline" id="snLine"></div>
+    <div class="opts hintbox" id="snHintBox"></div>
+    <div class="wpad blankonly" id="snPad"><canvas id="scv"></canvas></div>
+    <div class="actions blankonly">
+      <button class="btn press" onclick="snHint()">💡 힌트</button>
+      <button class="btn press" onclick="snClear()">🧽 지우기</button>
+      <button class="btn go" onclick="snCheck()">✅ 다 썼어요</button>
+    </div>
     <div class="opts" id="snOpts"></div>
     <div class="dots" id="snDots"></div>
   </div>
@@ -1046,14 +1060,17 @@ function renderSnTabs(){ tabs("snTabs",[["blank","빈칸 채우기"],["order","�
 function snDots(){ document.getElementById("snDots").innerHTML=Array.from({length:5},(_,i)=>i<snStreak?"🟡":"⚪").join(""); }
 function nextSn(){
   if(!document.getElementById("sent").classList.contains("on")) return;
+  document.getElementById("sent").classList.toggle("order", snT==="order");
   snLock=false; let it; do{ it=pick(SENTS); } while(it===snLast); snLast=snItem=it;
   document.getElementById("snEmo").textContent=it.e;
+  document.getElementById("snHintBox").innerHTML="";
   const line=document.getElementById("snLine"), opts=document.getElementById("snOpts");
+  opts.innerHTML="";
   if(snT==="blank"){
-    const [a,b]=it.s.split("___");
-    line.innerHTML=`${a.trim()?`<span>${a.trim()}</span>`:""}<span class="blank" id="snBlank">?</span>${b.trim()?`<span>${b.trim()}</span>`:""}`;
-    opts.innerHTML=shuffle([it.a,...it.o]).map(x=>`<button class="opt" data-x="${x}">${x}</button>`).join("");
-    opts.querySelectorAll(".opt").forEach(b=>b.onclick=()=>snPick(b));
+    const [a,b]=it.s.split("___"), w=snWord(it), tail=it.a.slice(w.length);
+    line.innerHTML=`${a.trim()?`<span>${a.trim()}</span>`:""}<span class="blank" id="snBlank">${"?".repeat(w.length)}</span>${(tail+b).trim()?`<span>${(tail+b).trim()}</span>`:""}`;
+    snFails=0; snGuide=false; snStrokes=[]; snCur=null;
+    snLayout();
   } else {
     snOrder=fillS(it,it.a).split(" "); snPos=0;
     line.innerHTML=`<div class="slots">${snOrder.map(()=>`<div class="sl"></div>`).join("")}</div>`;
@@ -1065,15 +1082,149 @@ function nextSn(){
 }
 function snSay(){
   const it=snItem; if(!it) return;
-  if(snT==="blank"){ const [a,b]=it.s.split("___"); say(`${a.trim()} 음~ 뭘까? ${b.trim()} 빈칸에 들어갈 말을 찾아봐!`); }
+  if(snT==="blank"){ const [a,b]=it.s.split("___"); say(`${a.trim()} 음~ 뭘까? ${b.trim()} 빈칸에 들어갈 말을 써 봐!`); }
   else say(`${fillS(it,it.a)} 이 문장을 만들어 봐!`);
 }
-function snPick(b){
-  if(snLock) return; const x=b.dataset.x, it=snItem;
-  if(x===it.a){
-    snLock=true; const bl=document.getElementById("snBlank"); bl.textContent=x; bl.classList.add("fill");
-    b.classList.add("used"); sfx.ok(); cheer(); say(fillS(it,x)); snWin(1);
-  } else { b.classList.add("wrong"); b.disabled=true; sfx.no(); say(`${fillS(it,x)}? 에이, 이상해! 다시 골라 봐.`); }
+// 빈칸에 쓸 글자 (마침표 등은 빼고 한글만)
+const snWord = it=> it.a.replace(/[^가-힣]/g,"");
+function snHint(){
+  if(snT!=="blank" || snLock || !snItem) return;
+  const box=document.getElementById("snHintBox"), it=snItem;
+  box.innerHTML=shuffle([it.a,...it.o]).map(x=>`<button class="opt" onclick="say('${x}')">${x}</button>`).join("");
+  sfx.tap(); say("힌트! 이 중에 하나야. 골라서 빈칸에 써 봐!");
+}
+document.getElementById("snEmo").onclick=snHint;
+
+/* ── 펜으로 빈칸 쓰기 ── */
+let snStrokes=[], snCur=null, snBox=120, snFails=0, snGuide=false, penSeen=false;
+const scv=document.getElementById("scv"), sctx=scv.getContext("2d");
+function snLayout(){
+  const n=snWord(snItem).length, body=document.querySelector("#sent .body");
+  const box=Math.floor(Math.max(80, Math.min(body.clientWidth*.92/n, body.clientHeight-330, 170)));
+  snBox=box;
+  const pad=document.getElementById("snPad"); pad.style.width=box*n+"px"; pad.style.height=box+"px";
+  const d=window.devicePixelRatio||1; scv.width=box*n*d; scv.height=box*d;
+  snDraw();
+}
+window.addEventListener("resize",()=>{ if(document.getElementById("sent").classList.contains("on") && snT==="blank" && !snLock){ snStrokes=[]; snLayout(); } });
+function snInk(c, color, scale=1, thinLine=false){
+  c.lineCap="round"; c.lineJoin="round"; c.strokeStyle=color; c.lineWidth=thinLine ? 2 : Math.max(3,snBox*.055)*scale;
+  [...snStrokes, ...(snCur?[snCur]:[])].forEach(s=>{ c.beginPath(); s.forEach((p,i)=>i?c.lineTo(p[0]*scale,p[1]*scale):c.moveTo(p[0]*scale,p[1]*scale));
+    if(s.length===1) c.lineTo(s[0][0]*scale+.1,s[0][1]*scale); c.stroke(); });
+}
+function snDraw(bad=[]){
+  const w=snWord(snItem), n=w.length, box=snBox, d=window.devicePixelRatio||1;
+  sctx.setTransform(d,0,0,d,0,0); sctx.clearRect(0,0,box*n,box);
+  sctx.setLineDash([6,6]); sctx.strokeStyle="#f1dfc2"; sctx.lineWidth=2;
+  for(let i=0;i<n;i++){ sctx.beginPath(); sctx.moveTo(box*(i+.5),8); sctx.lineTo(box*(i+.5),box-8);
+    sctx.moveTo(box*i+8,box/2); sctx.lineTo(box*(i+1)-8,box/2); sctx.stroke(); }
+  sctx.setLineDash([]);
+  for(let i=1;i<n;i++){ sctx.beginPath(); sctx.moveTo(box*i,0); sctx.lineTo(box*i,box); sctx.strokeStyle="#e2cda6"; sctx.lineWidth=3; sctx.stroke(); }
+  bad.forEach(i=>{ sctx.fillStyle="rgba(255,107,107,.13)"; sctx.fillRect(box*i,0,box,box); });
+  if(snGuide){ sctx.fillStyle="#ece5db"; sctx.font=`${box*.72}px Jua, sans-serif`; sctx.textAlign="center"; sctx.textBaseline="middle";
+    [...w].forEach((ch,i)=>sctx.fillText(ch,box*(i+.5),box*.53)); }
+  snInk(sctx, snLock ? "#3cbf7f" : "#2b2b40");
+}
+function snPos2(e){ const r=scv.getBoundingClientRect(), n=snWord(snItem).length;
+  return [(e.clientX-r.left)*snBox*n/r.width, (e.clientY-r.top)*snBox/r.height]; }
+// 펜을 한 번이라도 쓰면, 그다음부터 손바닥(터치)은 무시
+scv.addEventListener("pointerdown",e=>{ if(e.pointerType==="pen") penSeen=true;
+  if(snLock || (penSeen && e.pointerType==="touch")) return;
+  snCur=[snPos2(e)]; scv.setPointerCapture(e.pointerId); snDraw(); });
+scv.addEventListener("pointermove",e=>{ if(!snCur) return;
+  (e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>snCur.push(snPos2(ev))); snDraw(); });
+const snUp=()=>{ if(!snCur) return; snStrokes.push(snCur); snCur=null; snDraw(); };
+scv.addEventListener("pointerup",snUp); scv.addEventListener("pointercancel",snUp);
+function snClear(){ if(snLock) return; sfx.tap(); snStrokes=[]; snCur=null; snDraw(); }
+
+/* ── 쓴 글자 알아보기 ──
+   정답을 알고 있으니, 칸마다 아이 글씨를 32×32로 줄여 정답 글자 모양과 비교(챔퍼 거리)하고,
+   비슷하게 생긴 다른 글자들보다 정답에 가까운지 봄 */
+const GN=40;
+function gridOf(ctx, sx, sy, sw, sh){
+  const d=ctx.getImageData(sx,sy,sw,sh).data; let x0=sw,y0=sh,x1=-1,y1=-1;
+  for(let y=0;y<sh;y++) for(let x=0;x<sw;x++) if(d[(y*sw+x)*4+3]>60){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  if(x1<0) return null;
+  const bw=x1-x0+1, bh=y1-y0+1, s=(GN-4)/Math.max(bw,bh), ox=(GN-bw*s)/2, oy=(GN-bh*s)/2, g=new Uint8Array(GN*GN);
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) if(d[(y*sw+x)*4+3]>60){
+    const gx=Math.min(GN-1,Math.floor(ox+(x-x0)*s)), gy=Math.min(GN-1,Math.floor(oy+(y-y0)*s)); g[gy*GN+gx]=1; }
+  return thin(g);
+}
+// 굵기 차이를 없애려고 선을 1칸 두께 뼈대로 깎음 (Zhang-Suen)
+function thin(g){
+  const W=GN, P=(x,y)=>(x<0||y<0||x>=W||y>=W)?0:g[y*W+x]; let changed=true;
+  while(changed){ changed=false;
+    for(let step=0;step<2;step++){ const del=[];
+      for(let y=0;y<W;y++) for(let x=0;x<W;x++){ if(!g[y*W+x]) continue;
+        const p2=P(x,y-1),p3=P(x+1,y-1),p4=P(x+1,y),p5=P(x+1,y+1),p6=P(x,y+1),p7=P(x-1,y+1),p8=P(x-1,y),p9=P(x-1,y-1);
+        const B=p2+p3+p4+p5+p6+p7+p8+p9; if(B<2||B>6) continue;
+        const q=[p2,p3,p4,p5,p6,p7,p8,p9,p2]; let A=0; for(let k=0;k<8;k++) if(!q[k]&&q[k+1]) A++; if(A!==1) continue;
+        if(step===0 ? (p2&&p4&&p6)||(p4&&p6&&p8) : (p2&&p4&&p8)||(p2&&p6&&p8)) continue;
+        del.push(y*W+x); }
+      del.forEach(i=>g[i]=0); if(del.length) changed=true; } }
+  return g;
+}
+function distMap(g){
+  const D=new Float32Array(GN*GN), R=1.4142;
+  for(let i=0;i<GN*GN;i++) D[i]=g[i]?0:1e9;
+  for(let y=0;y<GN;y++) for(let x=0;x<GN;x++){ const i=y*GN+x; let v=D[i];
+    if(x>0) v=Math.min(v,D[i-1]+1); if(y>0){ v=Math.min(v,D[i-GN]+1); if(x>0) v=Math.min(v,D[i-GN-1]+R); if(x<GN-1) v=Math.min(v,D[i-GN+1]+R); } D[i]=v; }
+  for(let y=GN-1;y>=0;y--) for(let x=GN-1;x>=0;x--){ const i=y*GN+x; let v=D[i];
+    if(x<GN-1) v=Math.min(v,D[i+1]+1); if(y<GN-1){ v=Math.min(v,D[i+GN]+1); if(x<GN-1) v=Math.min(v,D[i+GN+1]+R); if(x>0) v=Math.min(v,D[i+GN-1]+R); } D[i]=v; }
+  return D;
+}
+const TPL={}, TPL_FONTS=["sans-serif","Jua","serif"];
+// 글자 하나를 여러 글꼴로 그려 둔 본보기들
+function tpls(ch){
+  if(TPL[ch]) return TPL[ch];
+  return TPL[ch]=TPL_FONTS.map(f=>{ const c=document.createElement("canvas"); c.width=c.height=160; const x=c.getContext("2d");
+    x.fillStyle="#000"; x.font=`120px ${f}`; x.textAlign="center"; x.textBaseline="middle"; x.fillText(ch,80,84);
+    const g=gridOf(x,0,0,160,160); return {g, D:distMap(g)}; });
+}
+function chamfer(a,Da,b,Db){ let sa=0,na=0,sb=0,nb=0;
+  for(let i=0;i<GN*GN;i++){ if(a[i]){ sa+=Db[i]; na++; } if(b[i]){ sb+=Da[i]; nb++; } }
+  return (na?sa/na:99)+(nb?sb/nb:99); }
+const scoreOf=(g,D,ch)=>Math.min(...tpls(ch).map(t=>chamfer(g,D,t.g,t.D)));
+// 비교 상대: 같은 자리의 다른 보기 글자 + 받침/모양이 비슷한 글자 몇 개
+function rivals(it, i, ch){
+  const set=new Set();
+  it.o.forEach(o=>{ const w=o.replace(/[^가-힣]/g,""); if(w[i] && w[i]!==ch) set.add(w[i]); });
+  const code=ch.charCodeAt(0)-0xAC00, L=Math.floor(code/588), V=Math.floor(code%588/28), T=code%28;
+  const mk=(l,v,t)=>String.fromCharCode(0xAC00+l*588+v*28+t);
+  [ (L+1)%19, (L+18)%19 ].forEach(l=>set.add(mk(l,V,T)));          // 첫소리만 다른 글자
+  set.add(mk(L,V,T?0:4)); set.add(mk(L,V,T?(T===8?16:8):0));         // 받침이 다르거나 없는 글자
+  set.delete(ch); return [...set];
+}
+const SN_TH=7.5;
+function snRecognize(){
+  const it=snItem, w=snWord(it), n=w.length, box=snBox;
+  const c=document.createElement("canvas"); c.width=box*n; c.height=box; const x=c.getContext("2d");
+  snInk(x,"#000",1,true);   // 알아볼 때는 가는 선으로 (굵기 영향 줄이기)
+  const res=[];
+  for(let i=0;i<n;i++){
+    const g=gridOf(x, i*box+2, 2, box-4, box-4);
+    if(!g || g.reduce((a,b)=>a+b,0)<8){ res.push({ok:false, empty:true}); continue; }
+    const D=distMap(g), sc=scoreOf(g,D,w[i]);
+    const rv=rivals(it,i,w[i]).map(ch=>[ch,scoreOf(g,D,ch)]).sort((a,b)=>a[1]-b[1]);
+    const beaten=rv.filter(r=>r[1]<sc).length;
+    // 다른 보기 글자에 확실히 더 가까우면 틀림. 그 밖에는 너그럽게(아주 닮았거나, 비슷한 글자들보다 대체로 가까우면 통과)
+    const optCloser = rv.some(([ch,v])=>it.o.some(o=>o.includes(ch)) && v < sc-0.4);
+    res.push({ok: sc<=SN_TH && !optCloser && (sc<=2.6 || beaten<=2), score:+sc.toFixed(2), rank:beaten, best:rv[0]&&rv[0][0]});
+  }
+  return res;
+}
+function snCheck(){
+  if(snT!=="blank" || snLock) return;
+  const it=snItem, res=snRecognize(), bad=res.map((r,i)=>r.ok?-1:i).filter(i=>i>=0);
+  if(!bad.length){
+    snLock=true; const bl=document.getElementById("snBlank"); bl.textContent=snWord(it); bl.classList.add("fill");
+    snDraw(); sfx.ok(); cheer(); say(`${fillS(it,it.a)} 정말 잘 썼어!`); snWin(2); return;
+  }
+  sfx.no(); snFails++; snDraw(bad);
+  if(res.every(r=>r.empty)) say("빈칸에 글자를 써 봐!");
+  else if(res.some(r=>r.empty)) say("아직 비어 있는 칸이 있어!");
+  else if(snFails>=2 && !snGuide){ snGuide=true; snStrokes=[]; snDraw(); say("연하게 보여 줄게. 따라 써 볼까?"); }
+  else say("빨간 칸 글자를 다시 또박또박 써 볼까?");
 }
 function snChip(b){
   if(snLock) return; const w=snOrder[+b.dataset.i];
