@@ -101,6 +101,14 @@
   .keys.c button{background:var(--consoft);color:var(--con)}
   .keys.v button{background:var(--vowsoft);color:var(--vow)}
   .keys button.on{outline:5px solid var(--yellow)}
+  .keys.lock button{opacity:.35;pointer-events:none}
+  .slot.glow{box-shadow:0 0 0 8px var(--yellow);transform:scale(1.08);transition:.2s}
+  .bword{flex-direction:column;gap:2px;text-align:center}
+  .bword .ln{display:flex;align-items:center;gap:10px;justify-content:center}
+  .bword .say{font-size:clamp(26px,4vw,38px)}
+  .bword .say b{font-weight:400;color:var(--orange)}
+  .again{display:none;font-size:30px;padding:12px 30px;border-radius:24px;background:var(--yellow);box-shadow:0 6px 0 #d9a800}
+  .again.on{display:block;animation:pop .4s}
 
   /* 따라 쓰기 */
   #trace .body{flex:1;display:flex;gap:16px;align-items:center;justify-content:center;min-height:0}
@@ -288,6 +296,7 @@
       <button class="slot res" id="slotR" onclick="sayBuilt()"></button>
     </div>
     <div class="bword" id="bword">자음(파랑)을 하나 골라요</div>
+    <button class="again press" id="bAgain" onclick="buildAgain()">🔄 다시 만들기</button>
     <div class="keys c" id="keysC"></div>
     <div class="keys v" id="keysV"></div>
     <div class="keys b lv7only" id="keysB"></div>
@@ -557,10 +566,10 @@ let voice=null;
 function pickVoice(){ const v=speechSynthesis.getVoices().filter(x=>/^ko/i.test(x.lang));
   voice=v.find(x=>/google|yuna|heami|sunhi|injoon/i.test(x.name))||v[0]||null; }
 if("speechSynthesis" in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
-function say(t, onend){
+function say(t, onend, rate){
   if(!("speechSynthesis" in window)){ onend&&onend(); return; }
   speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t); u.lang="ko-KR"; u.rate=.85; u.pitch=1.15; if(voice) u.voice=voice;
+  const u=new SpeechSynthesisUtterance(t); u.lang="ko-KR"; u.rate=rate||.85; u.pitch=1.15; if(voice) u.voice=voice;
   if(onend) u.onend=onend;
   speechSynthesis.speak(u);
 }
@@ -622,8 +631,8 @@ function refreshMeter(){
     m.innerHTML = Array.from({length:5},(_,i)=>`<span class="st ${i<n?"on":""}">⭐</span>`).join("");
   });
 }
-function addStars(n){
-  const p=P(); p.stars+=n; let got=[];
+function addStars(){   // 게임 한 판 = 별 1개, 별 5개 = 스티커 1개
+  const p=P(); p.stars+=1; let got=[];
   while(p.stars>=5){ p.stars-=5;
     const left=STICKERS.filter(s=>!p.stickers.includes(s));
     const pool=left.length?left:STICKERS; const s=pool[Math.floor(Math.random()*pool.length)];
@@ -690,42 +699,105 @@ function cardGo(i){ cardI=i; sfx.tap(); renderCards(); }
 function traceFromCard(){ traceT=cardT; traceI=cardI; openTrace(true); }
 
 /* ═════════ 글자 만들기 ═════════ */
-let bC=null, bV=null, bB="";
+let bC=null, bV=null, bB="", bStage=0, bTok=0, bReplay=false;   // bStage 0: 고르는 중, 1: 합치는 중, 2: 다 만듦
 const builtS=()=>String.fromCharCode(compose(bC,bV).charCodeAt(0)+JONG.indexOf(bB));
-function openBuild(){ go("build"); bC=null; bV=null; bB=""; renderBuild();
+const gwa=w=> w+(batchim(w)?"과":"와"), iga=w=> w+(batchim(w)?"이":"가");
+// 말을 한 마디씩 천천히: [{t, pause, fn}] — fn은 말하기 직전에 실행
+function sayChain(steps){
+  const tok=++bTok; let i=0;
+  const next=()=>{
+    if(tok!==bTok || !document.getElementById("build").classList.contains("on")) return;
+    if(i>=steps.length) return;
+    const st=steps[i++]; st.fn&&st.fn();
+    if(!st.t){ setTimeout(next, st.pause||0); return; }
+    let fired=false; const go2=()=>{ if(fired) return; fired=true; setTimeout(next, st.pause==null?450:st.pause); };
+    say(st.t, go2, .7);
+    setTimeout(go2, 1200+st.t.length*330);   // 음성이 안 끝날 때 대비
+  };
+  next();
+}
+function openBuild(){ go("build"); bC=null; bV=null; bB=""; bStage=0; bTok++; renderBuild();
   say(LV()>=7 ? "자음, 모음, 받침을 골라서 글자를 만들어 보자!" : "파란 자음이랑 분홍 모음을 골라서 글자를 만들어 보자!"); }
-function renderBuild(){
+function cvS(){ return compose(bC,bV); }
+function eqLine(withB, showRes){
+  const c=`<b>${bC}</b>`, v=`<b>${bV}</b>`, n1=JAMO[bC].n, n2=JAMO[bV].n;
+  let h=`${c}${batchim(n1)?"과":"와"} ${v}${batchim(n2)?"이":"가"} 만나면 `+(showRes>=1?`<b>${cvS()}</b>`:"…");
+  if(withB && bB) h+=`<br>${cvS()}에 <b>${bB}</b> 받침이 붙으면 `+(showRes>=2?`<b>${builtS()}</b>`:"…");
+  return `<div class="say">${h}</div>`;
+}
+function renderBuild(resShown){
+  const lock=bStage>0;
   document.getElementById("keysC").innerHTML = CONS.map(x=>`<button class="${bC===x.j?"on":""}" onclick="pickBC('${x.j}')">${x.j}</button>`).join("");
   document.getElementById("keysV").innerHTML = VOWS.map(x=>`<button class="${bV===x.j?"on":""}" onclick="pickBV('${x.j}')">${x.j}</button>`).join("");
   document.getElementById("keysB").innerHTML = `<button class="none ${bB===""?"on":""}" onclick="pickBB('')">받침 없음</button>` +
     BKEYS.map(j=>`<button class="${bB===j?"on":""}" onclick="pickBB('${j}')">${j}</button>`).join("");
+  document.getElementById("keysC").classList.toggle("lock",lock);
+  document.getElementById("keysV").classList.toggle("lock",lock);
+  document.getElementById("keysB").classList.toggle("lock",bStage===1);
+  document.getElementById("bAgain").classList.toggle("on",bStage===2);
   const sC=document.getElementById("slotC"), sV=document.getElementById("slotV"), sB=document.getElementById("slotB"), sR=document.getElementById("slotR");
   sC.textContent=bC||""; sC.classList.toggle("fill",!!bC);
   sV.textContent=bV||""; sV.classList.toggle("fill",!!bV);
   sB.textContent=bB; sB.classList.toggle("fill",!!bB);
   const bw=document.getElementById("bword");
-  if(bC&&bV){
-    const s=builtS(); sR.textContent=s; sR.classList.remove("pop"); sR.offsetWidth; sR.classList.add("pop");
-    const w=WORDS[s];
-    bw.innerHTML = w ? `<span class="e">${w[1]}</span><span><b style="font-weight:400;color:var(--orange)">${w[0][0]}</b>${w[0].slice(1)}</span>` : `<span>“${s}” 소리가 나요</span>`;
+  if(bStage===2){
+    const s=builtS(), w=WORDS[s];
+    sR.textContent=s;
+    bw.innerHTML = eqLine(true,2) + (w ? `<div class="ln"><span class="e">${w[1]}</span><span><b style="font-weight:400;color:var(--orange)">${w[0][0]}</b>${w[0].slice(1)}</span></div>` : "");
+  } else if(bStage===1){
+    sR.textContent=resShown||"?";
   } else {
     sR.textContent="?";
-    bw.textContent = !bC ? "자음(파랑)을 하나 골라요" : "이번엔 모음(분홍)을 골라요";
+    bw.textContent = !bC ? "자음(파랑)을 하나 골라요" : !bV ? "이번엔 모음(분홍)을 골라요" : "";
   }
 }
-function pickBC(j){ bC=j; sfx.tap(); renderBuild(); if(bV) builtNew(); else say(JAMO[j].n); }
-function pickBV(j){ bV=j; sfx.tap(); renderBuild(); if(bC) builtNew(); else say(JAMO[j].n); }
-function pickBB(j){ bB=j; sfx.tap(); renderBuild(); if(bC&&bV) builtNew(); else say(j ? JAMO[j].n+" 받침" : "받침 없음"); }
-function builtNew(){
-  const s=builtS(), p=P();
-  sayBuilt();
-  if(!p.built.includes(s)){ p.built.push(s); save(); if(p.built.length%3===0){ cheer(); addStars(1); } }
+function pickBC(j){ if(bStage) return; bC=j; sfx.tap(); renderBuild(); if(bV) buildStart(); else say(JAMO[j].n); }
+function pickBV(j){ if(bStage) return; bV=j; sfx.tap(); renderBuild(); if(bC) buildStart(); else say(JAMO[j].n); }
+function pickBB(j){
+  if(bStage===1) return;
+  bB=j; sfx.tap();
+  if(bStage===2){ bStage=1; renderBuild(compose(bC,bV)); buildJong(); }
+  else { renderBuild(); say(j ? JAMO[j].n+" 받침" : "받침 없음"); }
 }
-function sayBuilt(){
-  if(!(bC&&bV)) return;
-  const s=builtS(), w=WORDS[s];
-  const parts=`${JAMO[bC].n}에 ${JAMO[bV].n}${bB?`, ${JAMO[bB].n} 받침`:""}`;
-  say(w && w[0]!==s ? `${parts}, ${s}! ${w[0]}의 ${s}!` : `${parts}, ${s}!`);
+function glow(id,on){ document.getElementById(id).classList.toggle("glow",on); }
+function popRes(t){ const sR=document.getElementById("slotR"); sR.textContent=t; sR.classList.remove("pop"); sR.offsetWidth; sR.classList.add("pop"); sfx.pop(); }
+// 미음… 이… 미음과 이가 만나면… 미!
+function buildStart(){
+  bStage=1; renderBuild();
+  const bw=document.getElementById("bword"), cv1=cvS();
+  const n1=JAMO[bC].n, n2=JAMO[bV].n;
+  bw.innerHTML=eqLine(false,0);
+  sayChain([
+    {fn:()=>glow("slotC",true), t:n1, pause:350},
+    {fn:()=>{glow("slotC",false); glow("slotV",true);}, t:n2, pause:350},
+    {fn:()=>glow("slotV",false), t:`${gwa(n1)} ${iga(n2)} 만나면`, pause:500},
+    {fn:()=>{ popRes(cv1); bw.innerHTML=eqLine(false,1); }, t:`${cv1}!`, pause:400},
+    {t:null, fn:()=> bB ? buildJong() : buildEnd()}]);
+}
+// 미에 니은 받침이 붙으면… 민!
+function buildJong(){
+  const bw=document.getElementById("bword"), cv1=cvS();
+  bw.innerHTML=eqLine(true,1);
+  const steps=[
+    {fn:()=>glow("slotB",true), t:`${cv1}에 ${JAMO[bB].n} 받침이 붙으면`, pause:500},
+    {fn:()=>{ glow("slotB",false); popRes(builtS()); bw.innerHTML=eqLine(true,2); }, t:`${builtS()}!`, pause:400},
+    {t:null, fn:()=>buildEnd()}];
+  sayChain(steps);
+}
+function buildEnd(){
+  bStage=2; renderBuild();
+  const s=builtS(), w=WORDS[s], p=P();
+  sfx.ok(); cheer();
+  if(w && w[0]!==s) setTimeout(()=>{ if(bStage===2) say(`${w[0]}의 ${s}!`, null, .75); }, 300);
+  if(bReplay){ bReplay=false; return; }
+  if(!p.built.includes(s)) p.built.push(s);
+  save(); addStars();
+}
+function sayBuilt(){ if(bStage===2){ bReplay=true; bStage=1; renderBuild(cvS()); buildStart(); } }
+function buildAgain(){
+  sfx.tap(); bTok++; bReplay=false; bC=null; bV=null; bB=""; bStage=0; renderBuild();
+  ["slotC","slotV","slotB"].forEach(id=>glow(id,false));
+  say(LV()>=7 ? "다시 만들어 보자! 자음을 골라 봐." : "다시 만들어 보자! 파란 자음을 골라 봐.");
 }
 
 /* ═════════ 따라 쓰기 ═════════ */
@@ -818,7 +890,7 @@ function traceDone(){
   const j=curJ(), p=P(), x=JAMO[j];
   sfx.ok(); cheer(); say(`우와, ${eul(x.n)} 썼어!`);
   if(!p.traced.includes(j)) p.traced.push(j);
-  save(); addStars(2);
+  save(); addStars();
   setTimeout(()=>{ if(!document.getElementById("trace").classList.contains("on")) return;
     const L=listOf(traceT); traceI=(traceI+1)%L.length; renderTrace(); }, 2300);
 }
@@ -886,7 +958,7 @@ function answer(b){
   if(qLock) return; const s=b.dataset.s;
   if(s===qAns){
     qLock=true; b.classList.add("right"); sfx.ok(); cheer();
-    qStreak++; addStars(1);
+    qStreak++; addStars();
     document.getElementById("qdots").innerHTML = Array.from({length:5},(_,i)=>i<qStreak?"🟡":"⚪").join("");
     say(`맞아! ${nameOf(qAns)}!`);
     if(quizT==="w") document.getElementById("hint").innerHTML=`<span style="font-size:48px">${qItem[1]}</span>`;
@@ -959,7 +1031,7 @@ function hitBalloon(b){
       balRunning=false; cancelAnimationFrame(balRaf);
       setTimeout(()=>{ balloons.forEach(x=>x.el.remove()); balloons=[];
         document.getElementById("balClear").classList.add("on"); sfx.ok(); cheer("다 터뜨렸어!");
-        say(`${call(K().name)}, 다 터뜨렸어!`); addStars(3); },400);
+        say(`${call(K().name)}, 다 터뜨렸어!`); addStars(); },400);
     }
   } else {
     b.el.classList.remove("wob"); b.el.offsetWidth; b.el.classList.add("wob"); sfx.no();
@@ -1041,7 +1113,7 @@ function checkWT(byButton){
   if(cov>=.62 && inside>=.7){
     wtDone=true; setBar(1); drawWT(); sfx.ok(); cheer();
     const w=wtWord()[0], p=P(); p.wtraced=p.wtraced||[]; if(!p.wtraced.includes(w)) p.wtraced.push(w); save();
-    say(`${w}! 정말 잘 썼어!`); addStars(2);
+    say(`${w}! 정말 잘 썼어!`); addStars();
     setTimeout(()=>{ if(document.getElementById("wtrace").classList.contains("on") && wtDone) nextWT(); }, 2600);
   } else if(byButton){
     sfx.no(); say(inside<.7 ? "회색 글자 안쪽을 따라 써 볼까?" : "아직 덜 썼어. 회색 글자를 꼭꼭 채워 보자!");
@@ -1241,7 +1313,7 @@ function snChip(b){
   }
 }
 function snWin(n){
-  snStreak++; snDots(); if(snStreak>=5) snStreak=0; addStars(n);
+  snStreak++; snDots(); if(snStreak>=5) snStreak=0; addStars();
   setTimeout(()=>{ if(rewardOpen) waitReward(nextSn); else nextSn(); }, 2600);
 }
 
@@ -1250,7 +1322,7 @@ function openStickers(){
   go("stickers"); const p=P();
   const cnt={}; p.stickers.forEach(s=>cnt[s]=(cnt[s]||0)+1);
   const have=Object.keys(cnt).length;
-  document.getElementById("bookHead").textContent = `${STICKERS.length}개 중 ${have}개 모았어요! · 별 5개를 모으면 스티커 1개`;
+  document.getElementById("bookHead").textContent = `${STICKERS.length}개 중 ${have}개 모았어요! · 게임 5번 하면 스티커 1개`;
   document.getElementById("book").innerHTML = STICKERS.map(s=> cnt[s]
     ? `<div class="sk">${s}${cnt[s]>1?`<span class="n">×${cnt[s]}</span>`:""}</div>` : `<div class="sk no">?</div>`).join("");
   say(have ? `스티커를 ${have}개 모았어!` : "게임을 하면 스티커를 받을 수 있어!");
