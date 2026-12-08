@@ -167,6 +167,15 @@
   .sk{aspect-ratio:1/1;border-radius:24px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:58px;box-shadow:0 5px 0 var(--line);position:relative}
   .sk.no{color:#e6d8c0;font-size:42px}
   .sk .n{position:absolute;right:8px;bottom:4px;font-size:18px;color:var(--sub)}
+  .booktitle{font-size:32px;text-align:center;margin-top:4px}
+  .bookdone{font-size:22px;text-align:center;color:var(--sub);min-height:4px}
+  .giftbtn{display:none;margin:10px auto;font-size:38px;padding:14px 40px;border-radius:30px;background:linear-gradient(135deg,#ff7eb3,#ffb347);color:#fff;box-shadow:0 8px 0 #d9638f;animation:pulse 1s ease-in-out infinite}
+  .giftbtn.on{display:block}
+  .gbox{font-size:150px;line-height:1;background:none;box-shadow:none}
+  .gbox.shake{animation:shake .6s ease-in-out infinite}
+  .gbox.big{animation:spin .8s ease-out}
+  .giftnew{display:none}.giftnew.on{display:block;animation:pop .4s}
+  .reward.gift .msg small{font-size:24px;color:var(--sub)}
   .bookhead{font-size:26px;color:var(--sub);margin:4px 0 12px;text-align:center}
 
   /* 칭찬 / 보상 */
@@ -555,12 +564,21 @@
     <div class="meter" data-meter></div>
   </div>
   <div class="body">
+    <div class="booktitle" id="bookTitle"></div>
+    <div class="bookdone" id="bookDone"></div>
+    <button class="giftbtn press" id="giftBtn" onclick="openGift()">🎁 선물 열기</button>
     <div class="bookhead" id="bookHead"></div>
     <div class="book" id="book"></div>
   </div>
 </section>
 
 <div class="cheer" id="cheer"><div class="t" id="cheerT"></div><img id="cheerImg" alt=""></div>
+<div class="reward gift" id="gift">
+  <div class="box"><img id="giftImg" alt="">
+    <div class="msg"><button class="gbox" id="giftBox" onclick="popGift()">🎁</button><div id="giftT"></div>
+      <button class="btn go giftnew" id="giftNew" onclick="newBook()">📖 새 스티커북 시작</button></div>
+  </div>
+</div>
 <div class="reward" id="reward" onclick="closeReward()">
   <div class="box"><img id="rewardImg" alt="">
     <div class="msg"><div class="big" id="rewardSk"></div><div id="rewardT"></div><button class="btn go">좋아!</button></div>
@@ -683,6 +701,12 @@ Object.assign(WORDS,{"공":["공","⚽"],"달":["달","🌙"],"별":["별","⭐"
   "선":["선물","🎁"],"연":["연필","✏️"],"엄":["엄마","👩"],"돈":["돈","💰"],"강":["강아지","🐶"],"곤":["곤충","🐞"],
   "솜":["솜사탕","🍭"],"공":["공","⚽"],"김":["김밥","🍙"],"감":["감자","🥔"],"닭":["닭","🐔"],"집":["집","🏠"],"옷":["옷","👕"],"빗":["빗","🪮"]});
 
+// 스티커북은 30칸. 다 채우면 선물 → 다음 스티커북(그림이 바뀜)
+const BOOKS = [
+  {name:"반짝 스티커북", set:null},
+  {name:"동물 친구 스티커북", set:["🐰","🐻","🐯","🐮","🐷","🐵","🐔","🦉","🦒","🐘","🦓","🦔","🐿️","🦦","🐬","🦈","🐠","🦀","🐞","🐌","🦜","🦩","🐹","🐑","🦭","🐊","🐉","🦚","🐇","🐾"]},
+  {name:"냠냠 부릉 스티커북", set:["🍎","🍌","🍇","🍒","🍑","🥝","🍕","🍔","🍟","🧁","🍰","🍪","🍫","🍿","🥨","🧃","🚗","🚌","🚓","🚑","🚜","🚂","✈️","🚁","⛵","🚲","🛸","🎠","🎡","🎢"]},
+];
 const STICKERS = ["🦄","🐶","🐱","🐼","🦁","🐸","🐧","🐳","🦋","🌈","⭐","🍓","🍩","🚀","🚒","🎈","🍦","🐢","🦖","🐙","🌻","🍉","🎁","🏰","🐝","🦊","🐨","🍭","⚽","👑"];
 
 /* ═════════ 아이 / 저장 ═════════ */
@@ -755,7 +779,7 @@ function renderHome(){
     ? (p.stickers.length ? `스티커 ${p.stickers.length}개!<br>오늘은 문장 놀이 어때?` : "단어 쓰기부터<br>시작해 볼까?")
     : seen===0 ? "글자 카드부터<br>같이 볼까?" :
       seen<CONS.length+VOWS.length ? `글자 ${seen}개를 만났어!<br>오늘도 해 보자!` : "글자를 다 만났어!<br>게임 하자!";
-  const sk=`${p.stickers.length}개 모았어요`;
+  const sk= bookFull(p) ? "🎁 선물이 있어요!" : `${bookHave(p)}개 모았어요`;
   document.getElementById("menu").classList.toggle("n7", MENU[k.lv>=7?7:5].length===7);
   document.getElementById("menu").classList.toggle("big", MENU[k.lv>=7?7:5].length>8);
   document.getElementById("menu").innerHTML = MENU[k.lv>=7?7:5].map(([c,ic,t,s,fn])=>
@@ -781,11 +805,21 @@ function refreshMeter(){
   });
 }
 const STAR_GOAL=7;
+const bookOf=p=>BOOKS[(p.book||0)%BOOKS.length];
+const bookSet=p=>bookOf(p).set||STICKERS;
+const bookHave=p=>bookSet(p).filter(s=>p.stickers.includes(s)).length;
+const bookFull=p=>bookHave(p)>=bookSet(p).length;
 function addStars(){   // 게임 한 판 = 별 1개, 별 7개 = 스티커 1개
-  const p=P(); p.stars+=1; let got=[];
-  while(p.stars>=STAR_GOAL){ p.stars-=STAR_GOAL;
-    const left=STICKERS.filter(s=>!p.stickers.includes(s));
-    const pool=left.length?left:STICKERS; const s=pool[Math.floor(Math.random()*pool.length)];
+  const p=P();
+  if(bookFull(p)){   // 스티커북이 꽉 차면 별은 그대로 두고 선물 열기를 알려 줌
+    p.stars=Math.min(STAR_GOAL, p.stars+1); save(); refreshMeter();
+    if(p.stars>=STAR_GOAL) setTimeout(()=>say("스티커북이 꽉 찼어! 스티커북에서 선물을 열어 봐!"), 1500);
+    return;
+  }
+  p.stars+=1; let got=[];
+  while(p.stars>=STAR_GOAL && !bookFull(p)){ p.stars-=STAR_GOAL;
+    const left=bookSet(p).filter(s=>!p.stickers.includes(s));
+    const s=left[Math.floor(Math.random()*left.length)];
     p.stickers.push(s); got.push(s); }
   save(); refreshMeter();
   if(got.length) setTimeout(()=>showReward(got[got.length-1]), 900);
@@ -796,9 +830,10 @@ function showReward(s){
   const k=K();
   document.getElementById("rewardImg").src=k.full;
   document.getElementById("rewardSk").textContent=s;
-  document.getElementById("rewardT").innerHTML=`${call(k.name)},<br>스티커를 받았어!`;
+  const full=bookFull(P());
+  document.getElementById("rewardT").innerHTML= full ? `스티커북을 다 채웠어!<br>🎁 선물을 열어 봐!` : `${call(k.name)},<br>스티커를 받았어!`;
   document.getElementById("reward").classList.add("on");
-  say(`우와! ${call(k.name)}, 스티커를 받았어!`);
+  say(full ? `우와! ${call(k.name)}, 스티커북을 다 채웠어! 스티커북에서 선물을 열어 봐!` : `우와! ${call(k.name)}, 스티커를 받았어!`);
   confetti();
 }
 function closeReward(){ rewardOpen=false; document.getElementById("reward").classList.remove("on"); }
@@ -1701,14 +1736,39 @@ function snWin(n){
 }
 
 /* ═════════ 스티커북 ═════════ */
-function openStickers(){
-  go("stickers"); const p=P();
-  const cnt={}; p.stickers.forEach(s=>cnt[s]=(cnt[s]||0)+1);
-  const have=Object.keys(cnt).length;
-  document.getElementById("bookHead").textContent = `${STICKERS.length}개 중 ${have}개 모았어요! · 별 7개를 모으면 스티커 1개`;
-  document.getElementById("book").innerHTML = STICKERS.map(s=> cnt[s]
-    ? `<div class="sk">${s}${cnt[s]>1?`<span class="n">×${cnt[s]}</span>`:""}</div>` : `<div class="sk no">?</div>`).join("");
-  say(have ? `스티커를 ${have}개 모았어!` : "게임을 하면 스티커를 받을 수 있어!");
+function openStickers(quiet){
+  go("stickers"); const p=P(), set=bookSet(p), have=bookHave(p), full=bookFull(p);
+  const done=p.booksDone||0;
+  document.getElementById("bookTitle").textContent = `${(p.book||0)+1}번째 ${bookOf(p).name}`;
+  document.getElementById("bookDone").textContent = done ? "🏆".repeat(Math.min(done,10))+` 다 채운 스티커북 ${done}권` : "";
+  document.getElementById("bookHead").textContent = full ? "스티커북을 다 채웠어요!" : `${set.length}개 중 ${have}개 모았어요! · 별 7개를 모으면 스티커 1개`;
+  document.getElementById("giftBtn").classList.toggle("on", full);
+  document.getElementById("book").innerHTML = set.map(s=> p.stickers.includes(s)
+    ? `<div class="sk">${s}</div>` : `<div class="sk no">?</div>`).join("");
+  if(quiet) return;
+  say(full ? `${call(K().name)}, 스티커북을 다 채웠어! 선물 버튼을 눌러 봐!` : have ? `스티커를 ${have}개 모았어!` : "게임을 하면 스티커를 받을 수 있어!");
+}
+function openGift(){
+  const k=K(), g=document.getElementById("gift");
+  document.getElementById("giftBox").textContent="🎁"; document.getElementById("giftBox").className="gbox shake";
+  document.getElementById("giftT").innerHTML=`${call(k.name)}, 선물 상자를 눌러 봐!`;
+  document.getElementById("giftNew").classList.remove("on");
+  document.getElementById("giftImg").src=k.full;
+  g.classList.add("on"); sfx.tap(); say("선물 상자를 눌러 봐!");
+}
+function popGift(){
+  const b=document.getElementById("giftBox"); if(b.textContent!=="🎁") return;
+  b.textContent="🎉"; b.className="gbox big"; sfx.win(); confetti(); setTimeout(confetti,700);
+  const k=K();
+  document.getElementById("giftT").innerHTML=`스티커북을 다 채웠어!<br>선물 받을 시간이야!<br><small>엄마 아빠한테 보여 줘요 💝</small>`;
+  say(`축하해! ${call(k.name)}, 스티커북을 다 채웠어! 선물 받을 시간이야! 엄마 아빠한테 보여 줘!`);
+  setTimeout(()=>document.getElementById("giftNew").classList.add("on"), 1500);
+}
+function newBook(){
+  const p=P(); p.booksDone=(p.booksDone||0)+1; p.book=(p.book||0)+1; p.stickers=[]; save();
+  document.getElementById("gift").classList.remove("on"); sfx.ok();
+  openStickers(true); refreshMeter();
+  say(`새 스티커북이야! ${bookOf(p).name}! 또 모아 보자!`);
 }
 
 renderPick();
