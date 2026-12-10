@@ -1144,11 +1144,10 @@ function traceDone(){
   const j=curJ(), p=P(), x=JAMO[j];
   sfx.ok(); cheer();
   if(!p.traced.includes(j)) p.traced.push(j);
-  // 따라 쓰기: 자음 1개 + 모음 1개를 둘 다 써야 별 1개
-  const isC=CONS.some(c=>c.j===j);
-  if(isC) p.tc=true; else p.tv=true;
-  if(p.tc && p.tv){ p.tc=p.tv=false; save(); addStars(); say(`우와, ${eul(x.n)} 썼어! 자음이랑 모음 다 써서 별 하나!`); }
-  else { save(); say(`우와, ${eul(x.n)} 썼어! 이번엔 ${isC?"모음":"자음"}도 하나 써 보면 별을 받아!`); }
+  // 따라 쓰기: 글자 3개를 쓰면 별 1개
+  p.tcount=(p.tcount||0)+1;
+  if(p.tcount>=3){ p.tcount=0; save(); addStars(); say(`우와, ${eul(x.n)} 썼어! 세 개 다 써서 별 하나!`); }
+  else { save(); say(`우와, ${eul(x.n)} 썼어! ${3-p.tcount===2?"두":"한"} 개 더 쓰면 별을 받아!`); }
   setTimeout(()=>{ if(!document.getElementById("trace").classList.contains("on")) return;
     const L=listOf(traceT); traceI=(traceI+1)%L.length; renderTrace(); }, 2300);
 }
