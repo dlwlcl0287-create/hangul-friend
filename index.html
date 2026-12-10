@@ -195,6 +195,11 @@
   .prow{display:flex;gap:10px;align-items:center}
   .tsel{font:inherit;font-size:18px;padding:6px 10px;border-radius:12px;border:3px solid var(--line);max-width:100%}
   .tval{min-width:64px;text-align:center;font-size:22px}
+  .tleft{background:#fff;border-radius:999px;padding:6px 14px;font-size:20px;box-shadow:0 4px 0 var(--line);white-space:nowrap}
+  .tleft:empty{display:none}
+  .tleft.low{background:#ffe3e3;color:#e03}
+  .tset{display:flex;align-items:center;gap:8px}
+  .tset b{min-width:84px;text-align:center;font-weight:400}
   .booktitle{font-size:32px;text-align:center;margin-top:4px}
   .bookdone{font-size:22px;text-align:center;color:var(--sub);min-height:4px}
   .giftbtn{display:none;margin:10px auto;font-size:38px;padding:14px 40px;border-radius:30px;background:linear-gradient(135deg,#ff7eb3,#ffb347);color:#fff;box-shadow:0 8px 0 #d9638f;animation:pulse 1s ease-in-out infinite}
@@ -361,6 +366,7 @@
   <div class="pbody">
     <div class="tabs" id="pKidTabs"></div>
     <div class="pcard"><h3>📊 지금까지</h3><div id="pStat"></div></div>
+    <div class="pcard"><h3>⏱ 사용 시간 · 타이머</h3><div id="pTime"></div></div>
     <div class="pcard"><h3>🎁 선물 목록</h3>
       <p class="pnote">스티커북(30개)을 다 채우면 위에서부터 차례로 선물이 나와요.</p>
       <div class="padd"><input id="pGiftIn" maxlength="30" placeholder="예: 아이스크림, 놀이터 가기"><button class="pb go" onclick="addGift()">추가</button></div>
@@ -383,6 +389,7 @@
   <div class="top">
     <button class="back press" onclick="go('pick')" aria-label="친구 바꾸기">👫</button>
     <h2 id="homeTitle" class="grow"></h2>
+    <div class="tleft" id="tLeft"></div>
     <button class="back press" onclick="openParent()" aria-label="부모">🔒</button>
     <div class="meter" data-meter></div>
   </div>
@@ -638,6 +645,13 @@
     <div class="prow"><button class="pb" onclick="pinClose()">취소</button><button class="pb lnk" id="pinForgot" onclick="pinForgot()">비밀번호를 잊었어요</button></div>
   </div>
 </div>
+<div class="reward" id="timeup">
+  <div class="box"><img id="tuImg" alt="">
+    <div class="msg"><div style="font-size:40px">오늘 공부 시간 끝!</div><div id="tuMsg" style="font-size:24px;color:var(--sub)"></div>
+      <button class="btn go" onclick="timeupHome()">👋 내일 또 하자</button>
+      <button class="btn" onclick="timeupMore()">🔒 부모: 10분 더</button></div>
+  </div>
+</div>
 <div class="reward gift" id="gift">
   <div class="box"><img id="giftImg" alt="">
     <div class="msg"><button class="gbox" id="giftBox" onclick="popGift()">🎁</button><div id="giftT"></div>
@@ -859,10 +873,10 @@ const MENU = {
      ["t5","🎈","풍선 터뜨리기","게임","openBalloon()"],["t7","🏗️","글자 짓기","그림 보고 만들기","openMk()"],
      ["t8","🃏","짝 찾기","같은 글자 찾기","openMem()"],["t9","🔗","첫 글자 잇기","선으로 쓱","openMl()"],
      ["t10","🚂","글자 기차","기차에 태워요","openTr()"],["t11","💮","도장 찍기","찾아서 쾅!","openStp()"],["t6","🌟","스티커북","","openStickers()"]],
-  7:[["t3","✏️","단어 쓰기","낱말 따라 쓰기","openWTrace()"],["t1","📝","문장 완성","빈칸·순서 맞추기","openSent()"],
-     ["t4","👂","소리 찾기","단어·문장 게임","openQuiz()"],["t2","🧩","글자 만들기","받침까지: 고+ㅁ=곰","openBuild()"],
-     ["t5","🎈","풍선 터뜨리기","단어 게임","openBalloon()"],["t6","🌟","스티커북","","openStickers()"]]
 };
+// 태민(7세)도 태리와 같은 버튼 + 7세 전용(단어 쓰기·문장 완성)
+const SUB7={"openQuiz()":"단어·문장 게임","openBuild()":"받침까지: 고+ㅁ=곰","openBalloon()":"단어 게임"};
+MENU[7]=[...MENU[5].slice(0,-1).map(m=>SUB7[m[4]]?[m[0],m[1],m[2],SUB7[m[4]],m[4]]:m), ["t3","📝","단어 쓰기","낱말 따라 쓰기","openWTrace()"],["t1","💬","문장 완성","빈칸·순서 맞추기","openSent()"], MENU[5][MENU[5].length-1]];
 
 /* ═════════ 별 → 스티커 ═════════ */
 function refreshMeter(){
@@ -1914,7 +1928,7 @@ function renderParent(){
       act=`<button class="pb" onclick="giftMove(${i},-1)" ${i?"":"disabled"}>▲</button>`; }
     return `<div class="prowi"><span class="nm">${esc(g.t)}</span>${badge}${act}<button class="pb red" onclick="giftDel(${i})">✕</button></div>`;
   }).join("") : `<p class="pnote">아직 선물이 없어요. 위에 적고 추가를 눌러 주세요.</p>`;
-  renderTts();
+  renderTts(); renderTime();
   const n=KIDS.find(k=>k.id===pKid).name;
   document.getElementById("pVoices").innerHTML = VOICE_KEYS.map(([k,label,ex])=>{
     const has=!!VDB.url[pKid+":"+k], recing=rec && recKey===k;
@@ -2005,6 +2019,70 @@ function speak(key, text, onend){
   vAudio.play().catch(()=>say(text,onend));
 }
 vLoadAll();
+
+/* ═════════ 사용 시간 · 타이머 ═════════ */
+// 하루 사용 시간(초)은 아이 기록 days[날짜].sec, 타이머(분)는 DB.parent.limits[아이]. 없으면 제한 없음
+DB.parent.limits=DB.parent.limits||{};
+const T_MIN=10, T_MAX=120, T_STEP=5, FREE_SCREENS=["pick","parent"];
+const dkey=(off=0)=>{ const d=new Date(); d.setDate(d.getDate()+off); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
+const dayOf=(id,key=dkey(0))=>{ const p=DB.kids[id]; if(!p) return {}; p.days=p.days||{}; return p.days[key]||(p.days[key]={}); };
+const usedSec=(id,key=dkey(0))=> +(((DB.kids[id]||{}).days||{})[key]||{}).sec||0;
+const extraMin=id=> +((((DB.kids[id]||{}).days||{})[dkey(0)]||{}).extra||0);
+const limitSec=id=> DB.parent.limits[id] ? (DB.parent.limits[id]+extraMin(id))*60 : Infinity;
+const leftSec=id=> limitSec(id)-usedSec(id);
+const fmtMin=sec=>{ const m=Math.floor(sec/60); return m>=60 ? `${Math.floor(m/60)}시간 ${m%60}분` : `${m}분`; };
+let tickSave=0, tWarned=false;
+setInterval(()=>{
+  const scr=(document.querySelector(".screen.on")||{}).id;
+  if(!cur || document.hidden || FREE_SCREENS.includes(scr) || document.getElementById("timeup").classList.contains("on")) return;
+  const r=dayOf(cur); r.sec=(+r.sec||0)+1;
+  // 오래된 기록은 30일만 남김
+  if(++tickSave>=15){ tickSave=0; const ks=Object.keys(P().days); if(ks.length>30) ks.slice(0,ks.length-30).forEach(k=>delete P().days[k]); save(); }
+  drawLeft();
+  const left=leftSec(cur);
+  if(left<=60 && left>0 && !tWarned){ tWarned=true; say(`${call(K().name)}, 1분 남았어!`); }
+  if(left<=0) timeUp();
+},1000);
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) save(); });
+function drawLeft(){
+  const el=document.getElementById("tLeft");
+  if(!cur || !DB.parent.limits[cur]){ el.textContent=""; return; }
+  const left=Math.max(0,leftSec(cur));
+  el.textContent=`⏱ ${Math.ceil(left/60)}분 남음`; el.classList.toggle("low", left<=180);
+}
+function timeUp(){
+  save(); const k=K();
+  document.getElementById("tuImg").src=k.full;
+  document.getElementById("tuMsg").textContent=`${call(k.name)}, 오늘은 ${fmtMin(usedSec(cur))} 공부했어!`;
+  document.getElementById("timeup").classList.add("on");
+  say(`${call(k.name)}, 오늘 공부 시간이 끝났어! 정말 잘했어. 내일 또 하자!`);
+}
+function timeupHome(){ document.getElementById("timeup").classList.remove("on"); go("pick"); }
+function timeupMore(){
+  const ok=()=>{ const r=dayOf(cur); r.extra=(+r.extra||0)+10; save(); tWarned=false;
+    document.getElementById("timeup").classList.remove("on"); drawLeft(); say("10분 더 할 수 있어!"); };
+  if(!DB.parent.pin) pinStart("set1", ok); else pinStart("enter", ok);
+}
+const _chooseKid=chooseKid;
+chooseKid=function(id){ tWarned=false; _chooseKid(id); drawLeft(); if(leftSec(id)<=0) setTimeout(timeUp,300); };
+function setLimit(d){
+  const L=DB.parent.limits; let v=L[pKid]||0;
+  if(d===0) v=0; else if(!v) v= d>0 ? 30 : 0; else v=Math.min(T_MAX,Math.max(T_MIN,v+d*T_STEP));
+  if(v) L[pKid]=v; else delete L[pKid];
+  save(); renderTime();
+}
+function renderTime(){
+  const id=pKid, lim=DB.parent.limits[id], used=usedSec(id), ex=extraMin(id);
+  const week=Array.from({length:7},(_,j)=>usedSec(id,dkey(j-6))).reduce((a,b)=>a+b,0);
+  document.getElementById("pTime").innerHTML=`
+    <div class="prowi"><span class="nm">오늘 사용 시간</span><b style="font-weight:400">${fmtMin(used)}${lim?` / ${lim+ex}분${ex?` (+${ex}분)`:""}`:""}</b></div>
+    <div class="prowi"><span class="nm">어제 · 최근 7일</span><span>${fmtMin(usedSec(id,dkey(-1)))} · ${fmtMin(week)}</span></div>
+    <div class="prowi"><span class="nm">하루 타이머<small>10~120분, 5분 단위</small></span><span class="tset">
+      <button class="pb" onclick="setLimit(-1)" ${lim&&lim>T_MIN?"":"disabled"}>－5분</button>
+      <b>${lim?lim+"분":"제한 없음"}</b>
+      <button class="pb" onclick="setLimit(1)" ${!lim||lim<T_MAX?"":"disabled"}>＋5분</button>
+      ${lim?`<button class="pb red" onclick="setLimit(0)">끄기</button>`:""}</span></div>`;
+}
 
 renderPick();
 </script>
