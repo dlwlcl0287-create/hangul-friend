@@ -872,12 +872,12 @@ function refreshMeter(){
     m.innerHTML = Array.from({length:STAR_GOAL},(_,i)=>`<span class="st ${i<n?"on":""}">⭐</span>`).join("");
   });
 }
-const STAR_GOAL=7;
+const STAR_GOAL=5;
 const bookOf=p=>BOOKS[(p.book||0)%BOOKS.length];
 const bookSet=p=>bookOf(p).set||STICKERS;
 const bookHave=p=>bookSet(p).filter(s=>p.stickers.includes(s)).length;
 const bookFull=p=>bookHave(p)>=bookSet(p).length;
-function addStars(){   // 게임 한 판 = 별 1개, 별 7개 = 스티커 1개
+function addStars(){   // 게임 한 판 = 별 1개, 별 5개 = 스티커 1개
   const p=P();
   if(bookFull(p)){   // 스티커북이 꽉 차면 별은 그대로 두고 선물 열기를 알려 줌
     p.stars=Math.min(STAR_GOAL, p.stars+1); save(); refreshMeter();
@@ -1809,7 +1809,7 @@ function openStickers(quiet){
   const done=p.booksDone||0;
   document.getElementById("bookTitle").textContent = `${(p.book||0)+1}번째 ${bookOf(p).name}`;
   document.getElementById("bookDone").textContent = done ? "🏆".repeat(Math.min(done,10))+` 다 채운 스티커북 ${done}권` : "";
-  document.getElementById("bookHead").textContent = full ? "스티커북을 다 채웠어요!" : `${set.length}개 중 ${have}개 모았어요! · 별 7개를 모으면 스티커 1개`;
+  document.getElementById("bookHead").textContent = full ? "스티커북을 다 채웠어요!" : `${set.length}개 중 ${have}개 모았어요! · 별 5개를 모으면 스티커 1개`;
   document.getElementById("giftBtn").classList.toggle("on", full);
   document.getElementById("book").innerHTML = set.map(s=> p.stickers.includes(s)
     ? `<div class="sk">${s}</div>` : `<div class="sk no">?</div>`).join("");
