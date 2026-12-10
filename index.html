@@ -167,6 +167,32 @@
   .sk{aspect-ratio:1/1;border-radius:24px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:58px;box-shadow:0 5px 0 var(--line);position:relative}
   .sk.no{color:#e6d8c0;font-size:42px}
   .sk .n{position:absolute;right:8px;bottom:4px;font-size:18px;color:var(--sub)}
+  /* 부모 */
+  .pbtn{position:absolute;top:16px;right:18px;background:#fff;border-radius:20px;padding:8px 16px;font-size:20px;box-shadow:0 4px 0 var(--line);z-index:2}
+  .pbody{flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px;align-items:center;padding:4px 2px 20px}
+  .pbody>.tabs{flex:none}
+  .pcard{background:#fff;border-radius:24px;padding:16px 20px;width:min(720px,100%);box-shadow:0 5px 0 var(--line);font-size:20px}
+  .pcard h3{margin:0 0 8px;font-weight:400;font-size:24px}
+  .pnote{margin:0 0 10px;color:var(--sub);font-size:16px}
+  .pb{background:#f3ece0;border-radius:14px;padding:8px 14px;font-size:18px;white-space:nowrap}
+  .pb.go{background:var(--green);color:#fff} .pb.red{background:#ffe1e1;color:#d33} .pb.rec{background:#ff5d5d;color:#fff;animation:pulse 1s infinite}
+  .pb:disabled{opacity:.35}
+  .pb.lnk{background:none;color:var(--sub);text-decoration:underline}
+  .padd{display:flex;gap:8px;margin-bottom:10px}
+  .padd input{flex:1;min-width:0;font:inherit;font-size:20px;padding:8px 12px;border-radius:14px;border:3px solid var(--line)}
+  .prowi{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:2px dashed #f0e6d6;flex-wrap:wrap}
+  .prowi .nm{flex:1;min-width:120px}
+  .prowi small{color:var(--sub);font-size:15px;display:block}
+  .badge{font-size:14px;padding:3px 9px;border-radius:10px;background:#eee}
+  .badge.next{background:#fff3c4} .badge.won{background:#ffd9e6} .badge.given{background:#d8f5e6}
+  .reward.pin{z-index:60}
+  .pinbox{flex-direction:column !important;gap:10px !important;padding:22px 26px !important}
+  .pt{font-size:26px;text-align:center}
+  .pdots{font-size:34px;letter-spacing:8px;min-height:44px}
+  .perr{color:#e03;font-size:18px;min-height:24px}
+  .pkeys{display:grid;grid-template-columns:repeat(3,72px);gap:10px}
+  .pkeys button{height:64px;border-radius:18px;background:#f3ece0;font-size:30px;box-shadow:0 4px 0 var(--line)}
+  .prow{display:flex;gap:10px;align-items:center}
   .booktitle{font-size:32px;text-align:center;margin-top:4px}
   .bookdone{font-size:22px;text-align:center;color:var(--sub);min-height:4px}
   .giftbtn{display:none;margin:10px auto;font-size:38px;padding:14px 40px;border-radius:30px;background:linear-gradient(135deg,#ff7eb3,#ffb347);color:#fff;box-shadow:0 8px 0 #d9638f;animation:pulse 1s ease-in-out infinite}
@@ -319,8 +345,31 @@
 
 <!-- 아이 고르기 -->
 <section class="screen on" id="pick">
+  <button class="pbtn press" onclick="openParent()">🔒 부모</button>
   <h1><span class="c">한</span><span class="v">글</span> 친구</h1>
   <div class="kids" id="kidList"></div>
+</section>
+
+<!-- 부모 설정 -->
+<section class="screen" id="parent">
+  <div class="top">
+    <button class="back press" onclick="closeParent()">⬅</button>
+    <h2 class="grow">부모 설정</h2>
+  </div>
+  <div class="pbody">
+    <div class="tabs" id="pKidTabs"></div>
+    <div class="pcard"><h3>📊 지금까지</h3><div id="pStat"></div></div>
+    <div class="pcard"><h3>🎁 선물 목록</h3>
+      <p class="pnote">스티커북(30개)을 다 채우면 위에서부터 차례로 선물이 나와요.</p>
+      <div class="padd"><input id="pGiftIn" maxlength="30" placeholder="예: 아이스크림, 놀이터 가기"><button class="pb go" onclick="addGift()">추가</button></div>
+      <div id="pGifts"></div>
+    </div>
+    <div class="pcard"><h3>🎙️ 목소리 녹음</h3>
+      <p class="pnote">녹음하면 그 장면에서 기계 목소리 대신 엄마 아빠 목소리가 나와요. (한 번에 8초까지)</p>
+      <div id="pVoices"></div>
+    </div>
+    <div class="pcard"><h3>🔑 비밀번호</h3><button class="pb" onclick="pinStart('set1')">비밀번호 바꾸기</button></div>
+  </div>
 </section>
 
 <!-- 홈 -->
@@ -328,6 +377,7 @@
   <div class="top">
     <button class="back press" onclick="go('pick')" aria-label="친구 바꾸기">👫</button>
     <h2 id="homeTitle" class="grow"></h2>
+    <button class="back press" onclick="openParent()" aria-label="부모">🔒</button>
     <div class="meter" data-meter></div>
   </div>
   <div class="body">
@@ -573,6 +623,15 @@
 </section>
 
 <div class="cheer" id="cheer"><div class="t" id="cheerT"></div><img id="cheerImg" alt=""></div>
+<div class="reward pin" id="pinDlg">
+  <div class="box pinbox">
+    <div class="pt" id="pinT"></div>
+    <div class="pdots" id="pinDots"></div>
+    <div class="perr" id="pinErr"></div>
+    <div class="pkeys" id="pinKeys"></div>
+    <div class="prow"><button class="pb" onclick="pinClose()">취소</button><button class="pb lnk" id="pinForgot" onclick="pinForgot()">비밀번호를 잊었어요</button></div>
+  </div>
+</div>
 <div class="reward gift" id="gift">
   <div class="box"><img id="giftImg" alt="">
     <div class="msg"><button class="gbox" id="giftBox" onclick="popGift()">🎁</button><div id="giftT"></div>
@@ -737,7 +796,7 @@ function pickVoice(){ const v=speechSynthesis.getVoices().filter(x=>/^ko/i.test(
 if("speechSynthesis" in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
 function say(t, onend, rate){
   if(!("speechSynthesis" in window)){ onend&&onend(); return; }
-  speechSynthesis.cancel();
+  speechSynthesis.cancel(); if(typeof vAudio!=="undefined" && vAudio) vAudio.pause();
   const u=new SpeechSynthesisUtterance(t); u.lang="ko-KR"; u.rate=rate||.85; u.pitch=1.15; if(voice) u.voice=voice;
   if(onend) u.onend=onend;
   speechSynthesis.speak(u);
@@ -768,7 +827,7 @@ function renderPick(){
   document.getElementById("kidList").innerHTML = KIDS.map(k=>
     `<button class="kidbtn" onclick="chooseKid('${k.id}')"><div class="face"><img src="${k.face}" alt=""></div><div class="nm">${k.name}</div></button>`).join("");
 }
-function chooseKid(id){ cur=id; P(); save(); document.body.classList.toggle("lv7", LV()>=7); sfx.tap(); goHome(); say(`${call(K().name)}, 한글 놀이 하자!`); }
+function chooseKid(id){ cur=id; P(); save(); document.body.classList.toggle("lv7", LV()>=7); sfx.tap(); goHome(); speak("hello", `${call(K().name)}, 한글 놀이 하자!`); }
 
 function renderHome(){
   const k=K(), p=P();
@@ -833,7 +892,8 @@ function showReward(s){
   const full=bookFull(P());
   document.getElementById("rewardT").innerHTML= full ? `스티커북을 다 채웠어!<br>🎁 선물을 열어 봐!` : `${call(k.name)},<br>스티커를 받았어!`;
   document.getElementById("reward").classList.add("on");
-  say(full ? `우와! ${call(k.name)}, 스티커북을 다 채웠어! 스티커북에서 선물을 열어 봐!` : `우와! ${call(k.name)}, 스티커를 받았어!`);
+  if(full) speak("full", `우와! ${call(k.name)}, 스티커북을 다 채웠어! 스티커북에서 선물을 열어 봐!`);
+  else speak("sticker", `우와! ${call(k.name)}, 스티커를 받았어!`);
   confetti();
 }
 function closeReward(){ rewardOpen=false; document.getElementById("reward").classList.remove("on"); }
@@ -1068,7 +1128,7 @@ function endStroke(){
     if(strokeNo>=S.length) traceDone();
   } else {
     sfx.no();
-    say(!rightWay && covered>=.6 ? "초록 점에서 시작해 볼까?" : "점선을 따라 다시 해 보자!");
+    if(!rightWay && covered>=.6) say("초록 점에서 시작해 볼까?"); else speak("again","점선을 따라 다시 해 보자!");
   }
 }
 function traceDone(){
@@ -1191,7 +1251,7 @@ function memFlip(b){
     setTimeout(()=>{ a.classList.add("done"); c.classList.add("done"); sfx.ok(); memLeft--;
       say(`짝! ${nameOf(a.dataset.j)}!`);
       if(memLeft===0){ cheer("다 찾았어!"); document.getElementById("memMsg").innerHTML=`<b>다 찾았어!</b>`;
-        setTimeout(()=>{ say(`${call(K().name)}, 짝을 다 찾았어!`); addStars(); document.getElementById("memAgain").classList.add("on"); }, 700); }
+        setTimeout(()=>{ speak("great", `${call(K().name)}, 짝을 다 찾았어!`); addStars(); document.getElementById("memAgain").classList.add("on"); }, 700); }
     }, 350);
   } else {
     memLock=true;
@@ -1233,7 +1293,7 @@ function mlTry(l,r){
     l.classList.add("done"); r.classList.add("done"); l.classList.remove("sel"); mlSel=null;
     mlLines.push([l,r]); mlDraw(); sfx.ok(); mlLeft--;
     const w=WORDS[l.dataset.s][0]; say(`${w}의 ${l.dataset.s}!`);
-    if(mlLeft===0) setTimeout(()=>{ cheer("다 이었어!"); say(`${call(K().name)}, 다 이었어!`); addStars();
+    if(mlLeft===0) setTimeout(()=>{ cheer("다 이었어!"); speak("great", `${call(K().name)}, 다 이었어!`); addStars();
       document.getElementById("mlMsg").innerHTML="<b>다 이었어!</b>";
       setTimeout(()=>{ if(onScr("ml")) waitOrGo(newMl); }, 2300); }, 900);
   } else {
@@ -1287,7 +1347,7 @@ function trPick(b){
     c.textContent=b.querySelector(".e").textContent; c.classList.add("fill"); b.classList.add("used"); sfx.pop(); trGot++;
     say(`${w}! ${ro(JAMO[trC].n)} 시작해!`);
     if(trGot>=3){ trLock=true;
-      setTimeout(()=>{ sfx.win(); cheer("출발!"); say("칙칙폭폭, 출발!"); document.getElementById("train").classList.add("go"); addStars();
+      setTimeout(()=>{ sfx.win(); cheer("출발!"); speak("great","칙칙폭폭, 출발!"); document.getElementById("train").classList.add("go"); addStars();
         setTimeout(()=>{ if(onScr("tr")) waitOrGo(newTr); }, 3000); }, 1300); }
   } else {
     b.classList.add("wrong"); sfx.no();
@@ -1316,7 +1376,7 @@ function stpHit(b){
   if(b.classList.contains("hit") || stpGot>=stpNeed) return;
   if(b.dataset.j===stpT){
     b.classList.add("hit"); sfx.pop(); stpGot++; stpCnt(); say(stpGot<stpNeed ? "쾅!" : nameOf(stpT)+"!");
-    if(stpGot>=stpNeed) setTimeout(()=>{ cheer("다 찾았어!"); say(`${call(K().name)}, ${eul(nameOf(stpT))} 다 찾았어!`); addStars();
+    if(stpGot>=stpNeed) setTimeout(()=>{ cheer("다 찾았어!"); speak("great", `${call(K().name)}, ${eul(nameOf(stpT))} 다 찾았어!`); addStars();
       setTimeout(()=>{ if(onScr("stp")) waitOrGo(newStp); }, 2400); }, 700);
   } else {
     b.classList.remove("wrong"); b.offsetWidth; b.classList.add("wrong"); sfx.no(); stpWrong++;
@@ -1449,7 +1509,7 @@ function hitBalloon(b){
       balRunning=false; cancelAnimationFrame(balRaf);
       setTimeout(()=>{ balloons.forEach(x=>x.el.remove()); balloons=[];
         document.getElementById("balClear").classList.add("on"); sfx.ok(); cheer("다 터뜨렸어!");
-        say(`${call(K().name)}, 다 터뜨렸어!`); addStars(); },400);
+        speak("great", `${call(K().name)}, 다 터뜨렸어!`); addStars(); },400);
     }
   } else {
     b.el.classList.remove("wob"); b.el.offsetWidth; b.el.classList.add("wob"); sfx.no();
@@ -1746,7 +1806,8 @@ function openStickers(quiet){
   document.getElementById("book").innerHTML = set.map(s=> p.stickers.includes(s)
     ? `<div class="sk">${s}</div>` : `<div class="sk no">?</div>`).join("");
   if(quiet) return;
-  say(full ? `${call(K().name)}, 스티커북을 다 채웠어! 선물 버튼을 눌러 봐!` : have ? `스티커를 ${have}개 모았어!` : "게임을 하면 스티커를 받을 수 있어!");
+  if(full){ speak("full", `${call(K().name)}, 스티커북을 다 채웠어! 선물 버튼을 눌러 봐!`); return; }
+  say( have ? `스티커를 ${have}개 모았어!` : "게임을 하면 스티커를 받을 수 있어!");
 }
 function openGift(){
   const k=K(), g=document.getElementById("gift");
@@ -1760,8 +1821,14 @@ function popGift(){
   const b=document.getElementById("giftBox"); if(b.textContent!=="🎁") return;
   b.textContent="🎉"; b.className="gbox big"; sfx.win(); confetti(); setTimeout(confetti,700);
   const k=K();
-  document.getElementById("giftT").innerHTML=`스티커북을 다 채웠어!<br>선물 받을 시간이야!<br><small>엄마 아빠한테 보여 줘요 💝</small>`;
-  say(`축하해! ${call(k.name)}, 스티커북을 다 채웠어! 선물 받을 시간이야! 엄마 아빠한테 보여 줘!`);
+  const g=giftFor(cur);
+  if(g){
+    document.getElementById("giftT").innerHTML=`스티커북을 다 채웠어!<br>선물은 <b style="font-weight:400;color:var(--vow);font-size:1.3em">${esc(g.t)}</b>!<br><small>엄마 아빠한테 보여 줘요 💝</small>`;
+    speak("gift", `축하해! ${call(k.name)}, 스티커북을 다 채웠어!`, ()=>say(`선물은 ${g.t}! 엄마 아빠한테 보여 줘!`));
+  } else {
+    document.getElementById("giftT").innerHTML=`스티커북을 다 채웠어!<br>선물 받을 시간이야!<br><small>엄마 아빠한테 보여 줘요 💝</small>`;
+    speak("gift", `축하해! ${call(k.name)}, 스티커북을 다 채웠어! 선물 받을 시간이야! 엄마 아빠한테 보여 줘!`);
+  }
   setTimeout(()=>document.getElementById("giftNew").classList.add("on"), 1500);
 }
 function newBook(){
@@ -1770,6 +1837,141 @@ function newBook(){
   openStickers(true); refreshMeter();
   say(`새 스티커북이야! ${bookOf(p).name}! 또 모아 보자!`);
 }
+
+/* ═════════ 부모: 비밀번호 ═════════ */
+DB.parent=DB.parent||{pin:null,gifts:{}};
+async function pinHash(t){
+  try{ const b=await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hangul:"+t));
+    return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+  catch(e){ return "p:"+t; }
+}
+let pinMode=null, pinBuf="", pinFirst="", pinGate=0, pinOk=null;
+function pinStart(mode, ok){
+  pinMode=mode; pinBuf=""; if(ok!==undefined) pinOk=ok;
+  const T={set1:"새 비밀번호 4자리를 정해 주세요", set2:"한 번 더 눌러 주세요", enter:"부모 비밀번호를 눌러 주세요"};
+  if(mode==="gate"){ const a=6+Math.floor(Math.random()*4), b=6+Math.floor(Math.random()*4); pinGate=a*b;
+    document.getElementById("pinT").textContent=`어른 확인: ${a} × ${b} = ?`; }
+  else document.getElementById("pinT").textContent=T[mode];
+  document.getElementById("pinErr").textContent="";
+  document.getElementById("pinForgot").style.display= mode==="enter" ? "" : "none";
+  const keys=["1","2","3","4","5","6","7","8","9", mode==="gate"?"✔":"", "0","⌫"];
+  document.getElementById("pinKeys").innerHTML=keys.map(k=>k?`<button onclick="pinKey('${k}')">${k}</button>`:"<span></span>").join("");
+  pinDotsR(); document.getElementById("pinDlg").classList.add("on");
+}
+function pinDotsR(){ document.getElementById("pinDots").textContent = pinMode==="gate" ? (pinBuf||"_") : "●".repeat(pinBuf.length)+"○".repeat(4-pinBuf.length); }
+function pinClose(){ document.getElementById("pinDlg").classList.remove("on"); pinMode=null; }
+function pinForgot(){ pinStart("gate"); }
+async function pinKey(k){
+  const err=document.getElementById("pinErr");
+  if(k==="⌫"){ pinBuf=pinBuf.slice(0,-1); pinDotsR(); return; }
+  if(k==="✔"){ if(+pinBuf===pinGate){ pinStart("set1"); } else { err.textContent="틀렸어요. 다시 해 보세요."; pinStart("gate"); err.textContent="틀렸어요. 다시 해 보세요."; } return; }
+  if(pinMode==="gate"){ if(pinBuf.length<3){ pinBuf+=k; pinDotsR(); } return; }
+  if(pinBuf.length>=4) return;
+  pinBuf+=k; pinDotsR(); if(pinBuf.length<4) return;
+  if(pinMode==="set1"){ pinFirst=pinBuf; pinStart("set2"); }
+  else if(pinMode==="set2"){
+    if(pinBuf===pinFirst){ DB.parent.pin=await pinHash(pinBuf); save(); pinClose(); sfx.ok(); const f=pinOk; pinOk=null; f?f():null; }
+    else { pinStart("set1"); document.getElementById("pinErr").textContent="두 번이 달라요. 처음부터 다시 정해 주세요."; }
+  } else if(pinMode==="enter"){
+    if(await pinHash(pinBuf)===DB.parent.pin){ pinClose(); const f=pinOk; pinOk=null; f&&f(); }
+    else { sfx.no(); pinBuf=""; pinDotsR(); err.textContent="비밀번호가 달라요."; }
+  }
+}
+
+/* ═════════ 부모 설정 화면 ═════════ */
+let pBack="pick", pKid=null;
+function openParent(){
+  pBack=document.querySelector(".screen.on").id;
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  if(!DB.parent.pin) pinStart("set1", showParent);
+  else pinStart("enter", showParent);
+}
+function showParent(){ pKid=pKid||cur||KIDS[0].id; go("parent"); renderParent(); }
+function closeParent(){ if(rec) rec.stop(); if(pBack==="home" && cur) goHome(); else go(pBack==="parent"?"pick":pBack); if(pBack==="stickers") openStickers(true); }
+const giftsOf=id=> (DB.parent.gifts[id]=DB.parent.gifts[id]||[]);
+const kidP=id=> DB.kids[id] || {stars:0,stickers:[],book:0,booksDone:0};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtD=t=>{ const d=new Date(t); return `${d.getMonth()+1}/${d.getDate()}`; };
+function renderParent(){
+  tabs("pKidTabs", KIDS.map(k=>[k.id,k.name]), pKid, v=>{ pKid=v; renderParent(); });
+  const kp=kidP(pKid), set=bookSet(kp), have=set.filter(x=>(kp.stickers||[]).includes(x)).length;
+  document.getElementById("pStat").innerHTML=`${(kp.book||0)+1}번째 스티커북 · 스티커 <b>${have}</b>/${set.length} · 별 ${kp.stars||0}/${STAR_GOAL} · 다 채운 스티커북 ${kp.booksDone||0}권`;
+  const gs=giftsOf(pKid); let firstWait=true;
+  document.getElementById("pGifts").innerHTML = gs.length ? gs.map((g,i)=>{
+    let badge, act="";
+    if(g.given){ badge=`<span class="badge given">✅ 줬어요 ${fmtD(g.given)}</span>`; }
+    else if(g.won){ badge=`<span class="badge won">🎁 받을 차례 (${fmtD(g.won)})</span>`; act=`<button class="pb go" onclick="giftGiven(${i})">줬어요</button>`; }
+    else { badge= firstWait ? `<span class="badge next">다음 선물</span>` : `<span class="badge">기다리는 중</span>`; firstWait=false;
+      act=`<button class="pb" onclick="giftMove(${i},-1)" ${i?"":"disabled"}>▲</button>`; }
+    return `<div class="prowi"><span class="nm">${esc(g.t)}</span>${badge}${act}<button class="pb red" onclick="giftDel(${i})">✕</button></div>`;
+  }).join("") : `<p class="pnote">아직 선물이 없어요. 위에 적고 추가를 눌러 주세요.</p>`;
+  const n=KIDS.find(k=>k.id===pKid).name;
+  document.getElementById("pVoices").innerHTML = VOICE_KEYS.map(([k,label,ex])=>{
+    const has=!!VDB.url[pKid+":"+k], recing=rec && recKey===k;
+    return `<div class="prowi"><span class="nm">${label}<small>예: “${ex(n)}”</small></span>
+      <button class="pb ${recing?"rec":""}" onclick="recToggle('${k}')">${recing?"⏹ 멈추기":has?"⏺ 다시 녹음":"⏺ 녹음"}</button>
+      <button class="pb" onclick="vPlay('${k}')" ${has?"":"disabled"}>▶ 듣기</button>
+      <button class="pb red" onclick="vRemove('${k}')" ${has?"":"disabled"}>✕</button></div>`;
+  }).join("");
+}
+function addGift(){ const i=document.getElementById("pGiftIn"), t=i.value.trim(); if(!t) return;
+  giftsOf(pKid).push({t}); i.value=""; save(); renderParent(); }
+document.getElementById("pGiftIn").addEventListener("keydown",e=>{ if(e.key==="Enter") addGift(); });
+function giftDel(i){ const g=giftsOf(pKid)[i]; if(!confirm(`“${g.t}” 선물을 지울까요?`)) return; giftsOf(pKid).splice(i,1); save(); renderParent(); }
+function giftGiven(i){ giftsOf(pKid)[i].given=Date.now(); save(); renderParent(); }
+function giftMove(i,d){ const a=giftsOf(pKid), j=i+d; if(j<0||j>=a.length||a[j].won) return; [a[i],a[j]]=[a[j],a[i]]; save(); renderParent(); }
+// 스티커북을 다 채웠을 때 나올 선물 (같은 책에서는 같은 선물)
+function giftFor(id){
+  const p=kidP(id), gs=giftsOf(id), bk=p.book||0;
+  let g=gs.find(x=>x.won && x.book===bk); if(g) return g;
+  g=gs.find(x=>!x.won); if(g){ g.won=Date.now(); g.book=bk; save(); }
+  return g||null;
+}
+
+/* ═════════ 부모 목소리 녹음 ═════════ */
+const VOICE_KEYS=[
+  ["hello","아이를 고를 때 인사", n=>`${call(n)}, 한글 놀이 하자!`],
+  ["great","게임 한 판을 끝냈을 때", n=>`와, 다 했어! ${call(n)}, 정말 잘했어!`],
+  ["again","따라 쓰기를 틀렸을 때", n=>"괜찮아, 다시 해 보자!"],
+  ["sticker","스티커를 받을 때", n=>`우와! ${call(n)}, 스티커를 받았어!`],
+  ["full","스티커북을 다 채웠을 때", n=>"스티커북을 다 채웠어! 선물을 열어 봐!"],
+  ["gift","선물 상자를 열 때", n=>`축하해! ${call(n)}, 선물 받을 시간이야!`],
+];
+const VDB={db:null,url:{}};
+function vOpen(){ return new Promise(res=>{ try{ const r=indexedDB.open("hangul-voice",1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("v"); r.onsuccess=()=>{ VDB.db=r.result; res(); }; r.onerror=()=>res(); }catch(e){ res(); } }); }
+async function vLoadAll(){ await vOpen(); if(!VDB.db) return;
+  const req=VDB.db.transaction("v").objectStore("v").openCursor();
+  req.onsuccess=()=>{ const c=req.result; if(c){ VDB.url[c.key]=URL.createObjectURL(c.value); c.continue(); } }; }
+function vTx(fn){ return new Promise(res=>{ if(!VDB.db) return res(); const tx=VDB.db.transaction("v","readwrite"); fn(tx.objectStore("v")); tx.oncomplete=()=>res(); tx.onerror=()=>res(); }); }
+async function vRemove(k){ const key=pKid+":"+k; if(!confirm("이 녹음을 지울까요?")) return;
+  await vTx(st=>st.delete(key)); if(VDB.url[key]) URL.revokeObjectURL(VDB.url[key]); delete VDB.url[key]; renderParent(); }
+function vPlay(k){ const u=VDB.url[pKid+":"+k]; if(u){ if(vAudio) vAudio.pause(); vAudio=new Audio(u); vAudio.play(); } }
+let rec=null, recKey=null, recTimer=0;
+async function recToggle(k){
+  if(rec){ rec.stop(); return; }
+  if(!navigator.mediaDevices || !window.MediaRecorder){ alert("이 브라우저에서는 녹음을 할 수 없어요."); return; }
+  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ alert("마이크를 쓸 수 없어요. 브라우저에서 마이크 사용을 허용해 주세요."); return; }
+  const chunks=[], key=pKid+":"+k; rec=new MediaRecorder(stream); recKey=k;
+  rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+  rec.onstop=async()=>{ stream.getTracks().forEach(t=>t.stop()); clearTimeout(recTimer);
+    const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"}); rec=null; recKey=null;
+    if(blob.size>0){ await vTx(st=>st.put(blob,key)); if(VDB.url[key]) URL.revokeObjectURL(VDB.url[key]); VDB.url[key]=URL.createObjectURL(blob); }
+    renderParent(); };
+  rec.start(); recTimer=setTimeout(()=>rec&&rec.stop(), 8000); renderParent();
+}
+// 녹음이 있으면 녹음, 없으면 기계 목소리
+let vAudio=null;
+function speak(key, text, onend){
+  const u=cur && VDB.url[cur+":"+key];
+  if(!u){ say(text,onend); return; }
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  if(vAudio) vAudio.pause();
+  vAudio=new Audio(u); vAudio.onended=()=>onend&&onend();
+  vAudio.play().catch(()=>say(text,onend));
+}
+vLoadAll();
 
 renderPick();
 </script>
