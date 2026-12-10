@@ -102,8 +102,8 @@
     .eq{gap:6px;font-size:30px}
     .slot{width:72px;height:72px;font-size:48px;border-radius:20px;border-width:4px}
     .slot.res{width:96px;height:96px;font-size:68px}
-    body.lv7 #build .slot{width:60px;height:60px;font-size:40px}
-    body.lv7 #build .slot.res{width:80px;height:80px;font-size:56px}
+    body.lv7 #build .slot,body.lv7 #mk .slot{width:60px;height:60px;font-size:40px}
+    body.lv7 #build .slot.res,body.lv7 #mk .slot.res{width:80px;height:80px;font-size:56px}
   }
   .bword{font-size:34px;min-height:50px;display:flex;align-items:center;gap:10px}
   .bword .e{font-size:48px}
@@ -232,8 +232,14 @@
   .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,2vw,18px)}
   .mcard{width:clamp(70px,15vw,130px);height:clamp(84px,18vw,150px);border-radius:22px;font-size:clamp(44px,9vw,84px);background:linear-gradient(135deg,#ffcf5c,#ff9f43);color:transparent;box-shadow:0 7px 0 #d9822d;transition:transform .25s}
   .mcard::before{content:"❓";color:#fff;font-size:.6em}
+  .mcard>span{display:none} .mcard.open>span,.mcard.done>span{display:inline}
+  .mcard.w{font-size:clamp(22px,4.2vw,40px)} .mcard.open.w,.mcard.done.w{color:#3b2f2a}
+  .mlR.w{font-size:clamp(26px,4.6vw,44px);color:#3b2f2a}
+  .scell.w{font-size:clamp(20px,3.6vw,34px);color:#3b2f2a}
+  .mkrow.b button{background:#e3f7ec;color:var(--green)}
   .mcard.open,.mcard.done{background:#fff;box-shadow:0 7px 0 var(--line)}
   .mcard.open::before,.mcard.done::before{content:none}
+  .mcard{color:inherit}
   .mcard.open.c,.mcard.done.c{color:var(--con)} .mcard.open.v,.mcard.done.v{color:var(--vow)}
   .mcard.done{background:#d8f5e6;animation:pop .4s}
   /* 첫 글자 잇기 */
@@ -536,12 +542,14 @@
   <div class="body">
     <div class="pic"><button class="spk sm" onclick="mkAsk()">🔊</button><span class="e" id="mkE"></span><span id="mkW"></span></div>
     <div class="eq">
-      <div class="slot con" id="mkC"></div><span>+</span><div class="slot vow" id="mkV"></div><span>=</span>
+      <div class="slot con" id="mkC"></div><span>+</span><div class="slot vow" id="mkV"></div>
+      <span class="lv7only">+</span><div class="slot jong lv7only" id="mkB"></div><span>=</span>
       <div class="slot res" id="mkR">?</div>
     </div>
     <div class="msg" id="mkMsg"></div>
     <div class="mkrow c" id="mkCs"></div>
     <div class="mkrow v" id="mkVs"></div>
+    <div class="mkrow b lv7only" id="mkBs"></div>
     <div class="dots" id="mkDots"></div>
   </div>
 </section>
@@ -874,9 +882,12 @@ const MENU = {
      ["t8","🃏","짝 찾기","같은 글자 찾기","openMem()"],["t9","🔗","첫 글자 잇기","선으로 쓱","openMl()"],
      ["t10","🚂","글자 기차","기차에 태워요","openTr()"],["t11","💮","도장 찍기","찾아서 쾅!","openStp()"],["t6","🌟","스티커북","","openStickers()"]],
 };
-// 태민(7세)도 태리와 같은 버튼 + 7세 전용(단어 쓰기·문장 완성)
-const SUB7={"openQuiz()":"단어·문장 게임","openBuild()":"받침까지: 고+ㅁ=곰","openBalloon()":"단어 게임"};
-MENU[7]=[...MENU[5].slice(0,-1).map(m=>SUB7[m[4]]?[m[0],m[1],m[2],SUB7[m[4]],m[4]]:m), ["t3","📝","단어 쓰기","낱말 따라 쓰기","openWTrace()"],["t1","💬","문장 완성","빈칸·순서 맞추기","openSent()"], MENU[5][MENU[5].length-1]];
+// 태민(7세): 7세 놀이 + 태리와 같은 게임을 7세 수준으로
+MENU[7]=[["t3","✏️","단어 쓰기","낱말 따라 쓰기","openWTrace()"],["t1","📝","문장 완성","빈칸·순서 맞추기","openSent()"],
+     ["t4","👂","소리 찾기","단어·문장 게임","openQuiz()"],["t2","🧩","글자 만들기","받침까지: 고+ㅁ=곰","openBuild()"],
+     ["t5","🎈","풍선 터뜨리기","단어 게임","openBalloon()"],["t7","🏗️","글자 짓기","받침 글자 만들기","openMk()"],
+     ["t8","🃏","짝 찾기","그림·낱말 짝","openMem()"],["t9","🔗","낱말 잇기","그림과 낱말 잇기","openMl()"],
+     ["t10","🚂","받침 기차","받침 낱말 태우기","openTr()"],["t11","💮","도장 찍기","낱말 찾아 쾅!","openStp()"],["t6","🌟","스티커북","","openStickers()"]];
 
 /* ═════════ 별 → 스티커 ═════════ */
 function refreshMeter(){
@@ -1250,22 +1261,38 @@ function waitReward(fn){ const t=setInterval(()=>{ if(!rewardOpen){ clearInterva
 const onScr=id=>document.getElementById(id).classList.contains("on");
 const ro=w=>{ const c=w.charCodeAt(w.length-1)-0xAC00; const b=c>=0&&c<11172?c%28:0; return w+(b===0||b===8?"로":"으로"); }; // 기역으로 / 리을로
 const jt=j=>JAMO[j]?JAMO[j].t:"c";
+// 그림이 있는 낱말 모음 [낱말, 그림]
+let _pw=null;
+function picWords(){ if(_pw) return _pw; const m=new Map(), add=(w,e)=>{ if(w&&e&&!m.has(w)) m.set(w,e); };
+  Object.values(WORDS).forEach(([w,e])=>add(w,e)); WORD_SETS.flat().forEach(([w,e])=>add(w,e));
+  WT.e.concat(WT.h).forEach(([w,e])=>add(w,e)); CONS.forEach(x=>add(x.w,x.e));
+  return _pw=[...m]; }
+const jongOf=ch=>{ const c=ch.charCodeAt(0)-0xAC00; return c>=0&&c<11172 ? JONG[c%28] : ""; };
+const wordHas=(w,j)=>[...w].some(ch=>jongOf(ch)===j);
+const noJong=w=>[...w].every(ch=>!jongOf(ch));
+const setTitle=(id,t)=>document.querySelector(`#${id} h2`).textContent=t;
 let memOpen=[], memLock=false, memLeft=0;
 function openMem(){ go("mem"); newMem(); }
 function newMem(){
   memOpen=[]; memLock=false;
-  const cs=shuffle(poolOf("c")).slice(0,2).map(x=>x.j), vs=shuffle(poolOf("v")).slice(0,2).map(x=>x.j);
-  const set=[...cs,...vs]; memLeft=set.length;
-  const g=document.getElementById("memGrid");
-  g.innerHTML=shuffle([...set,...set]).map(j=>`<button class="mcard ${jt(j)}" data-j="${j}">${j}</button>`).join("");
+  const g=document.getElementById("memGrid"), big=LV()>=7;
+  if(big){   // 7세: 그림 카드 ↔ 낱말 카드
+    const set=shuffle(picWords()).slice(0,4); memLeft=set.length;
+    g.innerHTML=shuffle([...set.map(([w,e])=>`<button class="mcard p" data-j="${w}"><span>${e}</span></button>`),
+                         ...set.map(([w])=>`<button class="mcard w" data-j="${w}"><span>${w}</span></button>`)]).join("");
+  } else {
+    const cs=shuffle(poolOf("c")).slice(0,2).map(x=>x.j), vs=shuffle(poolOf("v")).slice(0,2).map(x=>x.j);
+    const set=[...cs,...vs]; memLeft=set.length;
+    g.innerHTML=shuffle([...set,...set]).map(j=>`<button class="mcard ${jt(j)}" data-j="${j}"><span>${j}</span></button>`).join("");
+  }
   g.querySelectorAll(".mcard").forEach(b=>b.onclick=()=>memFlip(b));
   document.getElementById("memAgain").classList.remove("on");
-  document.getElementById("memMsg").innerHTML="같은 글자 두 장을 찾아요!";
-  say("카드를 뒤집어서 같은 글자 두 장을 찾아 봐!");
+  document.getElementById("memMsg").innerHTML= big ? "그림과 맞는 낱말을 찾아요!" : "같은 글자 두 장을 찾아요!";
+  say(big ? "카드를 뒤집어서 그림이랑 맞는 낱말을 찾아 봐!" : "카드를 뒤집어서 같은 글자 두 장을 찾아 봐!");
 }
 function memFlip(b){
   if(memLock || b.classList.contains("open") || b.classList.contains("done")) return;
-  b.classList.add("open"); sfx.tap(); say(nameOf(b.dataset.j));
+  b.classList.add("open"); sfx.tap(); if(!b.classList.contains("w")) say(nameOf(b.dataset.j));
   memOpen.push(b);
   if(memOpen.length<2) return;
   const [a,c]=memOpen; memOpen=[];
@@ -1283,7 +1310,8 @@ function memFlip(b){
 
 /* ═════════ 5세 게임: 첫 글자 잇기 ═════════ */
 let mlSel=null, mlDrag=null, mlLeft=0, mlLines=[];
-function openMl(){ go("ml"); newMl(); }
+function openMl(){ go("ml"); setTitle("ml", LV()>=7?"낱말 잇기":"첫 글자 잇기"); newMl(); }
+let mlInfo={};
 function mlPt(el, side){ const w=document.getElementById("mlWrap").getBoundingClientRect(), r=el.getBoundingClientRect();
   return [ (side==="L"?r.right:r.left)-w.left, r.top+r.height/2-w.top ]; }
 function mlDraw(){
@@ -1294,33 +1322,40 @@ function mlDraw(){
 }
 function newMl(){
   mlSel=null; mlDrag=null; mlLines=[];
-  let ss=[]; const pool=shuffle(mkPool());
-  for(const x of pool){ if(ss.length>=3) break; if(!ss.some(y=>decomp(y)[0]===decomp(x)[0])) ss.push(x); }
+  let ss=[]; mlInfo={}; const big=LV()>=7;
+  if(big){   // 7세: 첫 글자가 같은 헷갈리는 낱말 3개 (사과·사자·사탕)
+    pick(WORD_SETS).forEach(([w,e])=>{ ss.push(w); mlInfo[w]=[w,e]; });
+  } else {
+    const pool=shuffle(mkPool());
+    for(const x of pool){ if(ss.length>=3) break; if(!ss.some(y=>decomp(y)[0]===decomp(x)[0])) ss.push(x); }
+    ss.forEach(x=>mlInfo[x]=WORDS[x]);
+  }
   mlLeft=ss.length;
   const L=document.getElementById("mlLc"), R=document.getElementById("mlRc");
-  L.innerHTML=shuffle(ss).map(x=>`<button class="mlL" data-s="${x}">${WORDS[x][1]}</button>`).join("");
-  R.innerHTML=shuffle(ss).map(x=>`<button class="mlR" data-s="${x}">${x}</button>`).join("");
-  document.getElementById("mlMsg").innerHTML="그림과 첫 글자를 선으로 이어요!";
+  L.innerHTML=shuffle(ss).map(x=>`<button class="mlL" data-s="${x}">${mlInfo[x][1]}</button>`).join("");
+  R.innerHTML=shuffle(ss).map(x=>`<button class="mlR ${big?"w":""}" data-s="${x}">${x}</button>`).join("");
+  document.getElementById("mlMsg").innerHTML= big ? "그림과 낱말을 선으로 이어요!" : "그림과 첫 글자를 선으로 이어요!";
   L.querySelectorAll(".mlL").forEach(b=>{
     b.onpointerdown=e=>{ if(b.classList.contains("done")) return; e.preventDefault();
       mlDrag={el:b, sx:e.clientX, sy:e.clientY}; mlSelect(b); };
   });
-  R.querySelectorAll(".mlR").forEach(b=>b.onclick=()=>{ if(mlSel) mlTry(mlSel,b); else say(`${b.dataset.s}. 먼저 그림을 골라 봐!`); });
-  mlDraw(); say("그림이랑 첫 글자를 선으로 이어 봐!");
+  R.querySelectorAll(".mlR").forEach(b=>b.onclick=()=>{ if(mlSel) mlTry(mlSel,b); else say(big?"먼저 그림을 골라 봐!":`${b.dataset.s}. 먼저 그림을 골라 봐!`); });
+  mlDraw(); say(big ? "그림이랑 맞는 낱말을 선으로 이어 봐!" : "그림이랑 첫 글자를 선으로 이어 봐!");
 }
-function mlSelect(b){ document.querySelectorAll(".mlL").forEach(x=>x.classList.toggle("sel",x===b)); mlSel=b; sfx.tap(); say(WORDS[b.dataset.s][0]); }
+function mlSelect(b){ document.querySelectorAll(".mlL").forEach(x=>x.classList.toggle("sel",x===b)); mlSel=b; sfx.tap(); if(LV()<7) say(mlInfo[b.dataset.s][0]); }
 function mlTry(l,r){
   if(r.classList.contains("done")) return;
   if(l.dataset.s===r.dataset.s){
     l.classList.add("done"); r.classList.add("done"); l.classList.remove("sel"); mlSel=null;
     mlLines.push([l,r]); mlDraw(); sfx.ok(); mlLeft--;
-    const w=WORDS[l.dataset.s][0]; say(`${w}의 ${l.dataset.s}!`);
+    const w=mlInfo[l.dataset.s][0]; say(LV()>=7 ? `${w}!` : `${w}의 ${l.dataset.s}!`);
     if(mlLeft===0) setTimeout(()=>{ cheer("다 이었어!"); speak("great", `${call(K().name)}, 다 이었어!`); addStars();
       document.getElementById("mlMsg").innerHTML="<b>다 이었어!</b>";
       setTimeout(()=>{ if(onScr("ml")) waitOrGo(newMl); }, 2300); }, 900);
   } else {
     r.classList.remove("wrong"); r.offsetWidth; r.classList.add("wrong"); sfx.no();
-    const w=WORDS[l.dataset.s][0]; say(`그건 ${iya(r.dataset.s)}. ${w}, ${w}. 첫 소리를 잘 들어 봐!`);
+    const w=mlInfo[l.dataset.s][0];
+    say(LV()>=7 ? `그건 ${iya(r.dataset.s)}. 그림을 다시 잘 봐!` : `그건 ${iya(r.dataset.s)}. ${w}, ${w}. 첫 소리를 잘 들어 봐!`);
   }
 }
 function waitOrGo(fn){ if(rewardOpen) waitReward(fn); else fn(); }
@@ -1343,14 +1378,23 @@ function trGroups(){   // 첫 자음별 그림 낱말
   CONS.forEach(x=>{ (g[x.j]=g[x.j]||[]); if(!g[x.j].some(y=>y[0]===x.w)) g[x.j].push([x.w,x.e]); });
   return g;
 }
-function openTr(){ go("tr"); newTr(); }
+function openTr(){ go("tr"); setTitle("tr", LV()>=7?"받침 기차":"글자 기차"); newTr(); }
+const TR_B=["ㄱ","ㄴ","ㄹ","ㅁ","ㅇ"];
 function newTr(){
   trGot=0; trLock=false;
-  const g=trGroups(), ok=Object.keys(g).filter(c=>g[c].length>=3);
-  const mine=ok.filter(c=>poolOf("c").some(x=>x.j===c));
-  trC=pick(mine.length?mine:ok);
-  const right=shuffle(g[trC]).slice(0,3);
-  const wrongs=shuffle(ok.filter(c=>c!==trC)).slice(0,3).map(c=>pick(g[c]));
+  let right, wrongs;
+  if(LV()>=7){   // 7세: ㅇ 받침이 들어간 낱말 태우기
+    const pw=picWords(), ok=TR_B.filter(j=>pw.filter(([w])=>wordHas(w,j)).length>=3);
+    trC=pick(ok.filter(j=>j!==trC).length?ok.filter(j=>j!==trC):ok);
+    right=shuffle(pw.filter(([w])=>wordHas(w,trC))).slice(0,3);
+    wrongs=shuffle(pw.filter(([w])=>noJong(w))).slice(0,3);
+  } else {
+    const g=trGroups(), ok=Object.keys(g).filter(c=>g[c].length>=3);
+    const mine=ok.filter(c=>poolOf("c").some(x=>x.j===c));
+    trC=pick(mine.length?mine:ok);
+    right=shuffle(g[trC]).slice(0,3);
+    wrongs=shuffle(ok.filter(c=>c!==trC)).slice(0,3).map(c=>pick(g[c]));
+  }
   const tn=document.getElementById("train"); tn.classList.remove("go");
   tn.innerHTML=`<div class="car"></div><div class="car"></div><div class="car"></div><div class="engine"><span style="display:inline-block;transform:scaleX(-1)">🚂</span><span class="tg">${trC}</span></div>`;
   tn.style.flexDirection="row";
@@ -1358,36 +1402,46 @@ function newTr(){
   cards.innerHTML=shuffle([...right.map(w=>[w,1]),...wrongs.map(w=>[w,0])]).map(([w,r])=>
     `<button class="tcard" data-r="${r}" data-w="${w[0]}"><span class="e">${w[1]}</span>${w[0]}</button>`).join("");
   cards.querySelectorAll(".tcard").forEach(b=>b.onclick=()=>trPick(b));
-  document.getElementById("trMsg").innerHTML=`<b>${trC}</b> 기차예요! <b>${trC}</b>${ro(JAMO[trC].n).slice(JAMO[trC].n.length)} 시작하는 걸 태워요`;
+  document.getElementById("trMsg").innerHTML= LV()>=7
+    ? `<b>${trC}</b> 받침 기차예요! <b>${trC}</b> 받침이 들어간 낱말을 태워요`
+    : `<b>${trC}</b> 기차예요! <b>${trC}</b>${ro(JAMO[trC].n).slice(JAMO[trC].n.length)} 시작하는 걸 태워요`;
   trAsk();
 }
-function trAsk(){ const n=JAMO[trC].n; say(`${n} 기차야! ${ro(n)} 시작하는 걸 태워 줘!`); }
+function trAsk(){ const n=JAMO[trC].n;
+  say(LV()>=7 ? `${n} 받침 기차야! ${n} 받침이 들어간 낱말을 태워 줘!` : `${n} 기차야! ${ro(n)} 시작하는 걸 태워 줘!`); }
 function trPick(b){
   if(trLock) return; const w=b.dataset.w;
   if(b.dataset.r==="1"){
     const car=document.querySelectorAll("#train .car:not(.fill)"); const c=car[car.length-1];
     c.textContent=b.querySelector(".e").textContent; c.classList.add("fill"); b.classList.add("used"); sfx.pop(); trGot++;
-    say(`${w}! ${ro(JAMO[trC].n)} 시작해!`);
+    say(LV()>=7 ? `${w}! ${JAMO[trC].n} 받침이 있어!` : `${w}! ${ro(JAMO[trC].n)} 시작해!`);
     if(trGot>=3){ trLock=true;
       setTimeout(()=>{ sfx.win(); cheer("출발!"); speak("great","칙칙폭폭, 출발!"); document.getElementById("train").classList.add("go"); addStars();
         setTimeout(()=>{ if(onScr("tr")) waitOrGo(newTr); }, 3000); }, 1300); }
   } else {
     b.classList.add("wrong"); sfx.no();
-    const c=decomp(w[0])[0]; say(`${eun(w)} ${ro(JAMO[c]?JAMO[c].n:c)} 시작해. 다른 걸 찾아 봐!`);
+    const c=decomp(w[0])[0];
+    say(LV()>=7 ? `${w}에는 받침이 없어. 다른 걸 찾아 봐!` : `${eun(w)} ${ro(JAMO[c]?JAMO[c].n:c)} 시작해. 다른 걸 찾아 봐!`);
   }
 }
 
 /* ═════════ 5세 게임: 도장 찍기 ═════════ */
-let stpT=null, stpGot=0, stpNeed=4, stpWrong=0;
+let stpT=null, stpE="", stpGot=0, stpNeed=4, stpWrong=0;
 function openStp(){ go("stp"); newStp(); }
 function newStp(){
   stpGot=0; stpWrong=0;
-  const t=Math.random()<.5?"c":"v", pool=poolOf(t).map(x=>x.j);
-  stpT=pick(pool);
-  const others=(pool.length>=3?pool:listOf(t).map(x=>x.j)).filter(j=>j!==stpT);
+  let others; const big=LV()>=7;
+  if(big){   // 7세: 헷갈리는 낱말 사이에서 들려준 낱말 찾기
+    const sets=shuffle(WORD_SETS).slice(0,2), tw=pick(sets[0]); stpT=tw[0]; stpE=tw[1];
+    others=[...sets[0].map(x=>x[0]).filter(w=>w!==stpT), ...sets[0].map(x=>x[0]).filter(w=>w!==stpT), pick(sets[1])[0]];
+  } else {
+    const t=Math.random()<.5?"c":"v", pool=poolOf(t).map(x=>x.j);
+    stpT=pick(pool);
+    others=(pool.length>=3?pool:listOf(t).map(x=>x.j)).filter(j=>j!==stpT);
+  }
   const cells=shuffle([...Array(stpNeed).fill(stpT), ...Array.from({length:12-stpNeed},()=>pick(others))]);
   const g=document.getElementById("stpGrid");
-  g.innerHTML=cells.map(j=>`<button class="scell ${jt(j)}" data-j="${j}">${j}</button>`).join("");
+  g.innerHTML=cells.map(j=>`<button class="scell ${big?"w":jt(j)}" data-j="${j}">${j}</button>`).join("");
   g.querySelectorAll(".scell").forEach(b=>b.onclick=()=>stpHit(b));
   document.getElementById("stpMsg").innerHTML="잘 듣고 찾아서 도장 쾅!";
   stpCnt(); setTimeout(stpAsk,300);
@@ -1403,16 +1457,18 @@ function stpHit(b){
   } else {
     b.classList.remove("wrong"); b.offsetWidth; b.classList.add("wrong"); sfx.no(); stpWrong++;
     say(`그건 ${iya(nameOf(b.dataset.j))}. ${nameOf(stpT)}, 찾아 봐!`);
-    if(stpWrong>=2) document.getElementById("stpMsg").innerHTML=`<span class="tg" style="color:var(--${jt(stpT)==="v"?"vow":"con"})">${stpT}</span> 이걸 찾아요!`;
+    if(stpWrong>=2) document.getElementById("stpMsg").innerHTML= LV()>=7 ? `<span class="tg">${stpE}</span> 이 그림의 낱말을 찾아요!`
+      : `<span class="tg" style="color:var(--${jt(stpT)==="v"?"vow":"con"})">${stpT}</span> 이걸 찾아요!`;
   }
 }
 
 /* ═════════ 게임 3: 글자 짓기 (5세) ═════════ */
 // 그림 낱말(🦆 오리)의 첫 글자 "오"를 자음 + 모음으로 만들기
 const MK_V=["ㅏ","ㅓ","ㅗ","ㅜ","ㅡ","ㅣ"];
-let mkS=null, mkCj=null, mkVj=null, mkGotC=false, mkGotV=false, mkLock=false, mkStreak=0, mkLast=null;
+let mkS=null, mkCj=null, mkVj=null, mkBj="", mkGotC=false, mkGotV=false, mkGotB=true, mkLock=false, mkStreak=0, mkLast=null;
 function decomp(s){ const c=s.charCodeAt(0)-0xAC00; return [L_ALL[Math.floor(c/588)], V_ALL[Math.floor(c%588/28)], c%28]; }
 function mkPool(){
+  if(LV()>=7) return Object.keys(WORDS).filter(s=>{ const [c,v,b]=decomp(s); return b && JAMO[c] && JAMO[v] && BKEYS.includes(JONG[b]); });
   const cs=poolOf("c").map(x=>x.j);
   const all=Object.keys(WORDS).filter(s=>{ const [c,v,b]=decomp(s); return !b && JAMO[c] && MK_V.includes(v); });
   const mine=all.filter(s=>cs.includes(decomp(s)[0]));
@@ -1423,33 +1479,36 @@ function mkDotsR(){ document.getElementById("mkDots").innerHTML=Array.from({leng
 function nextMk(){
   bTok++; mkLock=false; mkGotC=mkGotV=false;
   const pool=mkPool().filter(s=>s!==mkLast); mkS=pick(pool); mkLast=mkS;
-  [mkCj,mkVj]=decomp(mkS);
+  const dd=decomp(mkS); mkCj=dd[0]; mkVj=dd[1]; mkBj=JONG[dd[2]]||""; mkGotB=!mkBj;
   const w=WORDS[mkS];
   document.getElementById("mkE").textContent=w[1];
   document.getElementById("mkW").innerHTML=`<b>${w[0][0]}</b>${w[0].slice(1)}`;
-  ["mkC","mkV"].forEach(id=>{ const e=document.getElementById(id); e.textContent=""; e.classList.remove("fill","glow"); });
+  ["mkC","mkV","mkB"].forEach(id=>{ const e=document.getElementById(id); e.textContent=""; e.classList.remove("fill","glow"); });
   document.getElementById("mkR").textContent="?";
   document.getElementById("mkMsg").innerHTML=`<b>${mkS}</b>${batchim(mkS)?"을":"를"} 만들어 볼까?`;
   const cOpts=shuffle([mkCj,...shuffle(CONS.map(x=>x.j).filter(j=>j!==mkCj)).slice(0,2)]);
-  const vOpts=shuffle([mkVj,...shuffle(MK_V.filter(j=>j!==mkVj)).slice(0,2)]);
-  const cr=document.getElementById("mkCs"), vr=document.getElementById("mkVs");
-  cr.className="mkrow c"; vr.className="mkrow v";
+  const vOpts=shuffle([mkVj,...shuffle((LV()>=7?VOWS.map(x=>x.j):MK_V).filter(j=>j!==mkVj)).slice(0,2)]);
+  const cr=document.getElementById("mkCs"), vr=document.getElementById("mkVs"), br=document.getElementById("mkBs");
+  cr.className="mkrow c"; vr.className="mkrow v"; br.className="mkrow b lv7only";
+  br.innerHTML = mkBj ? shuffle([mkBj,...shuffle(BKEYS.filter(j=>j!==mkBj)).slice(0,2)]).map(j=>`<button data-j="${j}">${j}</button>`).join("") : "";
+  br.querySelectorAll("button").forEach(b=>b.onclick=()=>mkPick(b,"b"));
   cr.innerHTML=cOpts.map(j=>`<button data-j="${j}">${j}</button>`).join("");
   vr.innerHTML=vOpts.map(j=>`<button data-j="${j}">${j}</button>`).join("");
   cr.querySelectorAll("button").forEach(b=>b.onclick=()=>mkPick(b,"c"));
   vr.querySelectorAll("button").forEach(b=>b.onclick=()=>mkPick(b,"v"));
   mkDotsR(); setTimeout(mkAsk,350);
 }
-function mkAsk(){ const w=WORDS[mkS]; say(`${w[0]}! ${w[0]}의 ${mkS}. ${eul(mkS)} 만들어 볼까?`, null, .8); }
+function mkAsk(){ const w=WORDS[mkS]; say(w[0]!==mkS ? `${w[0]}! ${w[0]}의 ${mkS}. ${eul(mkS)} 만들어 볼까?` : `${mkS}! ${eul(mkS)} 만들어 볼까?`, null, .8); }
 function mkPick(b,t){
-  if(mkLock) return; const j=b.dataset.j, ok= t==="c" ? j===mkCj : j===mkVj;
+  if(mkLock) return; const j=b.dataset.j, ok= t==="c" ? j===mkCj : t==="v" ? j===mkVj : j===mkBj;
   if(ok){
     b.classList.add("right"); sfx.pop();
-    const slot=document.getElementById(t==="c"?"mkC":"mkV"); slot.textContent=j; slot.classList.add("fill");
-    document.getElementById(t==="c"?"mkCs":"mkVs").classList.add("done");
-    if(t==="c") mkGotC=true; else mkGotV=true;
-    if(mkGotC&&mkGotV) mkDone();
-    else say(`${JAMO[j].n}! 이번엔 ${t==="c"?"분홍 모음":"파란 자음"}을 골라 봐.`, null, .8);
+    const slot=document.getElementById({c:"mkC",v:"mkV",b:"mkB"}[t]); slot.textContent=j; slot.classList.add("fill");
+    document.getElementById({c:"mkCs",v:"mkVs",b:"mkBs"}[t]).classList.add("done");
+    if(t==="c") mkGotC=true; else if(t==="v") mkGotV=true; else mkGotB=true;
+    if(mkGotC&&mkGotV&&mkGotB) mkDone();
+    else { const left=[!mkGotC&&"파란 자음",!mkGotV&&"분홍 모음",!mkGotB&&"초록 받침"].filter(Boolean);
+      say(`${JAMO[j].n}! 이번엔 ${left[0]}을 골라 봐.`, null, .8); }
   } else {
     b.classList.add("wrong"); sfx.no();
     say(`그건 ${iya(JAMO[j].n)}. ${WORDS[mkS][0]}의 ${mkS}, 잘 들어 봐. ${mkS}.`, null, .8);
@@ -1458,7 +1517,19 @@ function mkPick(b,t){
 function mkDone(){
   mkLock=true;
   const n1=JAMO[mkCj].n, n2=JAMO[mkVj].n, w=WORDS[mkS], msg=document.getElementById("mkMsg");
+  const cv=compose(mkCj,mkVj), wt= w[0]!==mkS ? `${mkS}! ${w[0]}의 ${mkS}!` : `${mkS}!`;
   msg.innerHTML=`<b>${mkCj}</b>${batchim(n1)?"과":"와"} <b>${mkVj}</b>${batchim(n2)?"이":"가"} 만나면 …`;
+  const pop=t=>{ const r=document.getElementById("mkR"); r.textContent=t; r.classList.remove("pop"); r.offsetWidth; r.classList.add("pop"); sfx.pop(); };
+  const fin={t:null, fn:()=>{ mkStreak++; mkDotsR(); if(mkStreak>=5) mkStreak=0; addStars();
+                      setTimeout(()=>{ if(!document.getElementById("mk").classList.contains("on")) return; if(rewardOpen) waitReward(nextMk); else nextMk(); }, 1000); }};
+  if(mkBj){ sayChain([
+    {fn:()=>document.getElementById("mkC").classList.add("glow"), t:n1, pause:300},
+    {fn:()=>{ document.getElementById("mkC").classList.remove("glow"); document.getElementById("mkV").classList.add("glow"); }, t:n2, pause:300},
+    {fn:()=>document.getElementById("mkV").classList.remove("glow"), t:`${gwa(n1)} ${iga(n2)} 만나면`, pause:400},
+    {fn:()=>{ pop(cv); msg.innerHTML=msg.innerHTML.replace("…",`<b>${cv}</b>`)+`<br>${cv}에 <b>${mkBj}</b> 받침이 붙으면 …`; }, t:`${cv}!`, pause:400},
+    {fn:()=>document.getElementById("mkB").classList.add("glow"), t:`${cv}에 ${JAMO[mkBj].n} 받침이 붙으면`, pause:450},
+    {fn:()=>{ document.getElementById("mkB").classList.remove("glow"); pop(mkS); sfx.ok(); cheer(); msg.innerHTML=msg.innerHTML.replace("…",`<b>${mkS}</b>`); }, t:wt, pause:900},
+    fin], "mk"); return; }
   sayChain([
     {fn:()=>document.getElementById("mkC").classList.add("glow"), t:n1, pause:300},
     {fn:()=>{ document.getElementById("mkC").classList.remove("glow"); document.getElementById("mkV").classList.add("glow"); }, t:n2, pause:300},
